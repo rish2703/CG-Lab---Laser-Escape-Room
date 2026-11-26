@@ -25,3 +25,4 @@ Raw material for the project report and presentations.
 - [ ] Step 5: Level 1 room from the spawn point, and from the alcove side (room, pillar, door, mirror stand placeholders)
 - Tests: Step 5 adds `test_collision` (push-out, corner, slide, room limits, pillar, closed door, open door, mirror stand) and test 9 in `test_laser` (incidence = reflection). `ctest` runs 3 test programs, all pass.
 - Application framing (CO4): interactive optics trainer for school students; problem: optics feels abstract; solution: hands-on 3D reflection puzzle. Use identical wording in report, PPT and poster.
+- [ ] Step 6: dark room lit only by the flashlight cone (floor and wall); same view with the room light on (press L)

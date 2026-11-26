@@ -64,6 +64,7 @@ add_executable(laser_escape
     src/gfx/view.cpp
     src/gfx/draw.cpp
     src/gfx/props.cpp
+    src/gfx/lighting.cpp
     src/game/camera.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)

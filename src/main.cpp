@@ -1,14 +1,16 @@
-// main.cpp - Step 5: Level 1 room with collision.
-// Walk around the lab room with WASD and look with the mouse. You cannot leave
-// the room or walk through the pillar, alcove walls, closed door or mirror stands.
+// main.cpp - Step 6: Level 1 room with collision and lighting.
+// The room is nearly dark; your flashlight (F toggles it) follows where you look.
+// Walk with WASD, look with the mouse. You cannot leave the room or walk through
+// the pillar, alcove walls, closed door or mirror stands.
 // Esc releases the mouse; click captures it again; Esc again quits.
-// The window title shows your position and view angles (for checking).
-// (Proper lighting, props and the laser are added in the next steps.)
+// TEMPORARY test key: L fades the room light on/off (the real trigger, solving
+// the puzzle, arrives in Step 11). The window title shows position and angles.
 
 #include "gfx/gl.h"
 #include "gfx/view.h"
 #include "gfx/draw.h"
 #include "gfx/props.h"
+#include "gfx/lighting.h"
 #include "game/camera.h"
 #include "core/levels.h"
 #include "core/collision.h"
@@ -23,6 +25,10 @@ struct AppState {
     bool   mouseCaptured = false;
     bool   firstMouse    = true;     // ignore the first mouse event after capturing (avoids a jump)
     double lastX = 0, lastY = 0;
+
+    bool  flashlightOn  = true;      // F toggles
+    bool  roomLightWant = false;     // L toggles (temporary test key, Step 11 replaces it)
+    float roomLightFade = 0.0f;      // 0..1 progress of the fade, moves towards the wanted state
 };
 
 static void captureMouse(GLFWwindow* window, AppState& app) {
@@ -42,6 +48,14 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
         if (app.mouseCaptured) releaseMouse(window, app);          // first Esc: free the mouse
         else glfwSetWindowShouldClose(window, GLFW_TRUE);          // second Esc: quit
+    }
+    if (key == GLFW_KEY_F && action == GLFW_PRESS) {
+        app.flashlightOn = !app.flashlightOn;
+        std::printf("flashlight %s\n", app.flashlightOn ? "on" : "off");
+    }
+    if (key == GLFW_KEY_L && action == GLFW_PRESS) {               // temporary test key
+        app.roomLightWant = !app.roomLightWant;
+        std::printf("room light fading %s\n", app.roomLightWant ? "on" : "off");
     }
 }
 
@@ -67,21 +81,6 @@ static void cursorPosCallback(GLFWwindow* window, double x, double y) {
 
 static void errorCallback(int code, const char* description) {
     std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
-}
-
-// Temporary lighting (the real flashlight and room light come in Step 6):
-// one dim white lamp in the middle of the ceiling plus a little ambient light.
-static void setupTestLighting() {
-    glEnable(GL_LIGHTING);
-    glEnable(GL_LIGHT0);
-    glEnable(GL_NORMALIZE);
-    glEnable(GL_COLOR_MATERIAL);
-    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-    GLfloat ambient[4] = { 0.30f, 0.30f, 0.35f, 1.0f };
-    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
-    GLfloat white[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    glLightfv(GL_LIGHT0, GL_DIFFUSE, white);
-    glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, 0.08f);
 }
 
 int main() {
@@ -127,7 +126,7 @@ int main() {
     captureMouse(window, app);
 
     glEnable(GL_DEPTH_TEST);
-    setupTestLighting();
+    lightingInit();
 
     double lastTime = glfwGetTime();
     double titleTimer = 0.0;
@@ -157,6 +156,11 @@ int main() {
             app.camera.pos.z = p.y;            // Vec2.y holds world Z
         }
 
+        // Room light fade: moves towards its wanted state, taking 2 seconds end to end.
+        float fadeStep = dt / 2.0f;
+        if (app.roomLightWant) app.roomLightFade = clampf(app.roomLightFade + fadeStep, 0.0f, 1.0f);
+        else                   app.roomLightFade = clampf(app.roomLightFade - fadeStep, 0.0f, 1.0f);
+
         // Show position and angles in the title bar 4 times per second.
         titleTimer += dt;
         if (titleTimer > 0.25) {
@@ -166,7 +170,8 @@ int main() {
                 "Laser Escape Room | pos (%.1f, %.1f, %.1f) | yaw %.0f  pitch %.0f%s",
                 app.camera.pos.x, app.camera.pos.y, app.camera.pos.z,
                 degrees(app.camera.yaw), degrees(app.camera.pitch),
-                app.mouseCaptured ? "" : " | mouse free: click to capture, Esc to quit");
+                app.mouseCaptured ? (app.flashlightOn ? "" : " | flashlight off")
+                                  : " | mouse free: click to capture, Esc to quit");
             glfwSetWindowTitle(window, title);
         }
 
@@ -176,7 +181,7 @@ int main() {
         if (h == 0) h = 1;
         glViewport(0, 0, w, h);
 
-        glClearColor(0.05f, 0.06f, 0.09f, 1.0f);
+        glClearColor(0.01f, 0.01f, 0.02f, 1.0f);   // almost black: it is a dark room
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         glMatrixMode(GL_PROJECTION);
@@ -188,10 +193,8 @@ int main() {
         Vec3 eye = app.camera.pos;
         applyLookAt(eye, eye + app.camera.forward(), { 0.0f, 1.0f, 0.0f });
 
-        // Light position is set after the view matrix so it stays fixed in the world
-        // (w = 1: a lamp at a point, not a direction).
-        GLfloat lampPos[4] = { 0.0f, 2.8f, 0.0f, 1.0f };
-        glLightfv(GL_LIGHT0, GL_POSITION, lampPos);
+        // Lights: set right after the view matrix (see lighting.h for why).
+        lightingUpdate(eye, app.camera.forward(), app.flashlightOn, roomLightLevel(app.roomLightFade));
 
         drawRoomShell(level.room);
         drawObstacles(level);

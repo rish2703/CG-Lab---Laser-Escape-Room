@@ -50,3 +50,14 @@ Short explanations per module, added after each step.
 - **Why dt is clamped:** with a huge step the player could jump past a thin wall before the check runs (tunnelling).
 - **Door:** it blocks only while `openAmount <= 0.9`, then the player can walk into the alcove (Step 11).
 - **Application link (CO4):** the same trace records `incidenceDeg` and `reflectionDeg` per mirror hit, which the HUD will show as the law of reflection.
+
+## Step 6 - Lighting (src/gfx/lighting.cpp)
+
+- **Fixed-function lighting model:** colour at a vertex = ambient + diffuse (+ specular, unused). Diffuse = light colour × material colour × max(0, N·L), where N is the vertex normal and L the direction to the light. That is why every vertex needs a correct normal.
+- **Ambient** is a very dim global light so the room is nearly dark without the flashlight.
+- **Flashlight = spotlight (LIGHT0).** Position = eye (w = 1, a point light), direction = camera forward. `GL_SPOT_CUTOFF` 22° is the half-angle of the cone; `GL_SPOT_EXPONENT` 12 makes the centre brighter and the edge fade smoothly (brightness ∝ cos(angle)^exponent).
+- **Attenuation:** brightness is divided by `constant + linear·d + quadratic·d²`, so light fades with distance.
+- **Why the light is set after `applyLookAt`:** OpenGL transforms a light's position and direction by the modelview matrix that is current when `glLightfv` is called. Doing it right after the view matrix puts the light in world space, so it follows the camera correctly.
+- **Per-vertex lighting:** colours are computed only at vertices and interpolated (Gouraud shading). That is why the walls are cut into 0.5 m cells: with a 4-corner wall the spot would be invisible.
+- **Room light (LIGHT1):** positional light at the ceiling, with cutoff 180° (no cone). Its intensity is multiplied by `smoothstep(progress)`, so it fades in smoothly instead of popping on.
+- At most 2 lights are used (fast, and enough).
