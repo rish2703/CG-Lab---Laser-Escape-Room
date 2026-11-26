@@ -34,3 +34,4 @@ Raw material for the project report and presentations.
 - Tests: new `test_interaction` (3D ray-box, mirror picking at several yaws, targeting nearest/range/occlusion, hold-to-repeat at 60 and 30 fps). `ctest` runs 4 test programs, all pass.
 - Phase 1 diagrams: `docs/phase1/architecture.svg` (system design chapter) and `docs/phase1/laser_flowchart.svg` (algorithm section). Slide content and demo script: `docs/phase1/PHASE1_NOTES.md`.
 - Clean-clone check (Step 10): fresh `git clone`, `cmake` configure, Release build, 4/4 test programs pass, game starts. Mention in the testing chapter.
+- The detailed technical write-up of everything built so far is in `docs/IMPLEMENTATION_REPORT.md` (use it as the main source for the report chapters).

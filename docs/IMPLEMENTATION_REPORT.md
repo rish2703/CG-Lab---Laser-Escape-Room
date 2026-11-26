@@ -1,0 +1,412 @@
+# Implementation report: Laser Escape Room
+
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`). It is the detailed source for the project report. Phase 2 (game state, door and win flow, animation polish, sound, HUD screens) will be added to it as those steps are completed.
+**Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
+**Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
+
+---
+
+## 1. Project summary
+
+The player stands inside a dark 3D laboratory with a flashlight. A laser emitter is fixed on the west wall and a sensor on the east wall. A pillar in the middle blocks the straight path. Two mirrors stand on fixed stands; the player aims at a mirror and turns it in 5 degree steps, so the beam bounces around the pillar into the sensor. In the finished game, hitting the sensor opens a door, switches the room lights on and lets the player walk out.
+
+**Story line:** *"The lab's power has failed. Redirect the emergency laser to the sensor to restore power and unlock the exit."*
+
+**Application (course outcome CO4):** the game is an interactive optics trainer for school students. Students find optics abstract; here they learn the law of reflection (angle of incidence = angle of reflection) by doing it. The same principle is used in periscopes, laser security alarms, solar mirror concentrators and optical or laser communication.
+
+**Physics model (deliberately simple):** mirror reflection only, in a flat horizontal plane at constant beam height (y = 1.2 m). No refraction, no shadows, no particles.
+
+## 2. Requirements and how they are met
+
+| Mandatory feature (lab rules) | How it is met | Status |
+|---|---|---|
+| Immersive | First-person view in a dark room, flashlight, walls and objects that block the player, lab props | Done |
+| Interactive | Aim at a mirror, turn it with Q / E, the laser updates live, the sensor reacts | Done |
+| Imaginative | Escape-room story and an optics-trainer purpose | Story in place; title and ending screens in Phase 2 |
+| Modelling of 3D objects | Room, pillar, mirrors, emitter, sensor, door and alcove, desk with monitor, crates, pipes, control panel, ceiling fan, warning beacon, all built in code from primitives | Done |
+| Animation and 3D transformations | Mirror rotation, spinning ceiling fan and beacon (nested transformations), pulsing beam, sensor glow, room-light fade; door slide planned | Mostly done |
+| A light source | Flashlight spotlight, ceiling room light, emissive beam, sensor ring, lens, monitor, beacon | Done |
+| Sound (optional) | Planned for Phase 2 (miniaudio) | Phase 2 |
+
+**Team note:** the rule says teams of 2; this project is built by one student, and the scope was sized for one person.
+
+## 3. Development environment and tools
+
+| Item | Value |
+|---|---|
+| OS | Windows 11 (build and run natively, not in WSL) |
+| GPU | Intel UHD Graphics (OpenGL 4.6 compatibility context). The laptop also has an NVIDIA GTX 1650, which does not work on this machine, so the game runs on the Intel GPU |
+| Compiler | Microsoft Visual C++ (Visual Studio 2026 Build Tools, MSVC 19.51), C++17 |
+| Build | CMake 4.3.3 (minimum required 3.20), Visual Studio generator |
+| Version control | Git 2.49 |
+| Python | 3.11.9 (reserved for the Phase 2 sound generator script) |
+| Windowing and input | GLFW 3.4, downloaded automatically by CMake (`FetchContent`) |
+| Graphics | OpenGL fixed-function pipeline (compatibility profile), no shaders, no GLU, no GLM |
+| Text | stb_easy_font 1.2 (single header, public domain / MIT) |
+| Sound (Phase 2) | miniaudio 0.11.26 (single header, public domain / MIT-0) |
+
+**Why fixed-function OpenGL:** it is the style used in the course labs (`glBegin`, `glRotatef`, `glLight`), it keeps every line explainable in the viva, and it needs no shader code. Only OpenGL 1.1 functions are used (the Windows header declares nothing newer), which also keeps the code portable.
+
+**Project location:** `C:\Users\rishi\dev\laser-escape-room`. The project was moved out of OneDrive at the start, because builds create hundreds of files that OneDrive would try to sync and lock.
+
+## 4. Build system
+
+`CMakeLists.txt` defines:
+
+- **`game_core`**: a static library built from `src/core/*.cpp`. It contains no OpenGL, so it can be unit tested without a window.
+- **`laser_escape`**: the game executable. It links `game_core`, `glfw` and `OpenGL::GL`. A post-build step copies `assets/` next to the executable (used by sound in Phase 2).
+- **Test executables:** `test_laser`, `test_collision`, `test_interaction` (linked with `game_core` and `interaction.cpp`) and `test_camera` (compiled with `camera.cpp`). Each is registered with `add_test` so `ctest` runs all four.
+- Compiler flags: `/W3 /utf-8` on MSVC, `-Wall -Wextra` elsewhere. On Windows `NOMINMAX` and `_USE_MATH_DEFINES` are defined. GLFW docs, tests and examples are switched off.
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Release
+.\build\Release\laser_escape.exe
+ctest --test-dir build -C Release --output-on-failure
+```
+
+A fresh `git clone` builds and passes all tests (checked in Step 10).
+
+## 5. Software architecture
+
+![architecture](phase1/architecture.svg)
+
+The code is split by responsibility, with one rule: **`core/` never includes OpenGL.**
+
+| Folder | Responsibility | Depends on |
+|---|---|---|
+| `src/core/` | Vectors, game data types, laser tracing, collision and picking maths, level data | Nothing (standard library only) |
+| `src/game/` | First-person camera, mirror aiming and hold-to-repeat | `core` |
+| `src/gfx/` | Everything drawn with OpenGL: view matrices, shapes, lighting, props, beam, debug drawing | `core` |
+| `src/ui/` | 2D text and crosshair | OpenGL, stb_easy_font |
+| `src/main.cpp` | Window, input callbacks, the frame loop that connects everything | all of the above |
+| `tests/` | Unit tests | `core`, `game` |
+
+### 5.1 Source files and size
+
+About **2,540 lines of C++** (source and tests, third-party headers not counted).
+
+| File | Lines | Purpose |
+|---|---|---|
+| `core/vec.h` | 51 | `Vec2`, `Vec3`, dot, cross, normalize, smoothstep, 3D to 2D mapping |
+| `core/types.h` | 82 | `Mirror`, `Box`, `Prop`, `Emitter`, `Sensor`, `Door`, `Room`, `LaserSegment`, `MirrorHit`, mirror helpers |
+| `core/collision.h/.cpp` | 41 / 148 | Ray-segment, ray-slab (2D and 3D), ray-circle, `rayMirror`, circle-vs-box, `resolvePlayer` |
+| `core/laser.h/.cpp` | 18 / 105 | `traceLaser` |
+| `core/levels.h/.cpp` | 37 / 77 | Level data, `playerBlockers`, `laserBlockers` |
+| `game/camera.h/.cpp` | 29 / 38 | First-person camera |
+| `game/interaction.h/.cpp` | 36 / 27 | `findTargetedMirror`, `HoldRepeat` |
+| `gfx/gl.h` | 12 | The single place that includes the OpenGL header |
+| `gfx/view.h/.cpp` | 12 / 36 | Own perspective and lookAt |
+| `gfx/draw.h/.cpp` | 29 / 129 | Grid quad, box, cylinder, disc, ring, dome |
+| `gfx/lighting.h/.cpp` | 23 / 64 | Ambient, flashlight, room light |
+| `gfx/props.h/.cpp` | 33 / 362 | Room, door, mirror, emitter, sensor, lab props |
+| `gfx/laser_render.h/.cpp` | 18 / 100 | Beam billboards and glows |
+| `gfx/debug_draw.h/.cpp` | 15 / 72 | F4 debug drawing |
+| `ui/hud.h/.cpp` | 23 / 80 | HUD text, crosshair |
+| `main.cpp` | 348 | Window, callbacks, frame loop, F3 overlay |
+| `tests/*.cpp` | 62 / 94 / 99 / 243 | Four test programs |
+
+## 6. Conventions (used identically everywhere)
+
+- **World axes:** right-handed, **Y up**, metres, floor at y = 0. **-Z is north, +Z is south, +X is east.** The room spans x, z in [-5, 5] and is 3 m high.
+- **Eye height** 1.6 m. **The laser** travels at y = 1.2 m. All laser maths is **2D in the XZ plane**; a 3D point (x, y, z) maps to the 2D point (x, z). In `Vec2` the second component is called `y` but holds the world **Z**.
+- **Camera:** `yaw` in radians, 0 = looking north, increasing yaw turns right. `pitch` positive looks up, clamped to ±85°.
+  ```
+  forward  = ( cos(pitch)·sin(yaw),  sin(pitch), -cos(pitch)·cos(yaw) )
+  right    = ( cos(yaw), 0, sin(yaw) )
+  walkFwd  = ( sin(yaw), 0, -cos(yaw) )          // horizontal, used for W / S
+  mouse:   yaw += dx·sens ;  pitch -= dy·sens    // GLFW's y grows downward
+  ```
+- **Mirror:** a thin vertical panel, 1.2 m wide and 1.6 m tall, centred at `pos` (y = 1.2, so it spans 0.4 to 2.0 m). It rotates about Y by `yawDeg`, exactly like `glRotatef(yawDeg, 0, 1, 0)`. With θ = yaw in radians:
+  ```
+  tangent (along the surface)   t = ( cos θ, 0, -sin θ )
+  front-face normal             n = ( sin θ, 0,  cos θ )
+  ```
+  Only the **front face** (the side n points to) reflects. A beam reflects only if `d · n < 0`; the back absorbs it. In the drawing code the front is the +Z side of the mirror's local space.
+- **Rotation steps:** 5° per tap, start and solution angles are multiples of 5°, yaw is kept in (-180°, 180°].
+
+## 7. Implementation by module
+
+### 7.1 Vector maths (`core/vec.h`)
+
+Small `Vec2` and `Vec3` structs with the usual operators, `dot`, `cross`, `length`, `normalize`, `clampf`, `radians`/`degrees`, and `smoothstep01(t) = t²(3 - 2t)` (slow start, slow end, used for light fades and the door). `cross2(a, b) = a.x·b.y - a.y·b.x` is the 2D cross product (the z part of the 3D cross product), used by the ray-segment test.
+
+### 7.2 Ray and collision maths (`core/collision.cpp`)
+
+**Ray against a segment (mirrors).** Ray P + t·d, segment A to B with e = B - A. Setting them equal, `t·d - u·e = A - P` (call A - P = AP). Crossing both sides with e removes u, crossing with d removes t:
+
+```
+t = cross(AP, e) / cross(d, e)        u = cross(AP, d) / cross(d, e)
+```
+
+A hit needs `t > 0` (in front) and `0 <= u <= 1` (between A and B). `cross(d, e) = 0` means parallel.
+
+**Ray against a box, slab method (pillar, walls, door, room).** A box is the overlap of slabs, one per axis. For each axis the ray enters the slab at `ta = (lo - p)/d` and leaves at `tb = (hi - p)/d` (swap if negative direction). The ray is inside the box between the **latest entry** and the **earliest exit**; if latest entry > earliest exit it misses. A ray parallel to a slab either always stays inside it or never. Implemented in 2D (`raySlab2D`) and 3D (`rayBox3D`).
+
+**Ray against a circle (sensor).** With m = P - C and unit d, `|P + t·d - C|² = r²` becomes `t² + 2(m·d)t + (m·m - r²) = 0`, so `t = -b ± sqrt(b² - c)` with b = m·d, c = m·m - r². A negative discriminant means a miss. If we start inside, the far root is used.
+
+**Picking a mirror (`rayMirror`).** A turned panel is not an axis-aligned box in world space, so the ray is moved into the mirror's own frame with dot products against its tangent (local x) and normal (local z); height is unchanged. There the mirror is an ordinary box with half sizes (0.6, 0.8, 0.15), where 0.15 is a generous half thickness that makes aiming easier. The entry distance t is the same in both frames because a rotation preserves lengths.
+
+**Player against a box (`resolveCircleBox`).** The player is a circle of radius 0.3 m in the XZ plane. The closest point q on the box to the circle centre is the centre clamped into the box. If `|c - q| < r` they overlap, and the centre is moved to `q + (c - q)·r/|c - q|`, i.e. pushed out along the contact normal. This removes only the component of motion into the wall, so the player **slides along walls instead of sticking**. If the centre is inside the box, it leaves through the face with the smallest penetration. `resolvePlayer` repeats this against every blocking box for up to 3 passes (a corner can push into a second box) and then clamps the centre into the room, x and z in [min + r, max - r].
+
+### 7.3 Laser tracing (`core/laser.cpp`)
+
+`traceLaser(emitter, mirrors, obstacles, room, sensor, maxBounces = 8, hits = nullptr)` is a pure function that returns the beam as a list of straight segments and sets `sensor.hit`.
+
+![laser flowchart](phase1/laser_flowchart.svg)
+
+```
+sensor.hit = false
+P = emitter position + 0.05·d ;  d = emitter direction ;  ignore = none
+repeat up to maxBounces + 1 times:
+    find the NEAREST hit along P + t·d among
+        mirrors (skip `ignore`)           ray vs segment (centre ± tangent·width/2)
+        obstacle boxes + closed door      slab entry point
+        room walls                        slab EXIT point (we are inside)
+        sensor                            ray vs circle
+    save segment P -> hit
+    if hit a mirror and d·n < 0:  d = d - 2(d·n)n ; P = hit ; ignore = that mirror ; continue
+    if hit a mirror and d·n >= 0: stop (back of the mirror absorbs the beam)
+    if hit the sensor:            sensor.hit = true ; stop
+    otherwise (wall or obstacle): stop
+```
+
+**Reflection formula** `r = d - 2(d·n)n` with unit n: the part of d along the normal is flipped, the part along the surface is kept. **Hand-checked example (test 1):** d = (1, 0), mirror yaw -45° gives n = (-0.7071, 0.7071), d·n = -0.7071, r = (1,0) + 1.4142·(-0.7071, 0.7071) = (0, 1), so +X turns into +Z.
+
+**Pitfalls handled:** the `ignore` index stops the beam re-hitting the mirror it just left at t ≈ 0; the closed door and alcove walls are passed in as obstacles; `sensor.hit` is reset on every call; the bounce cap stops two facing mirrors from looping forever.
+
+**Hit information.** For the planned physics readout (Step 14) the trace can also record, per reflection, a `MirrorHit`: mirror index, hit point, incoming direction, normal, `incidenceDeg = acos(-d·n)` and `reflectionDeg = acos(r·n)`. They are always equal, which is the law of reflection, and the F3 overlay already shows them.
+
+### 7.4 Level data (`core/levels.cpp`)
+
+Levels are pure data, so adding a level means adding data only. **Level 1, "Backup line":**
+
+| Object | Value |
+|---|---|
+| Room | x, z in [-5, 5], height 3 |
+| Spawn | (2, 1.6, 0), looking west (yaw -90°) |
+| Emitter | (-4.9, 1.2, 3), direction +X |
+| Sensor | (4.9, 1.2, -3), radius 0.4 |
+| Mirror A | (-2.5, 1.2, 3), start yaw 30°, **solution -135°** (turns +X into -Z) |
+| Mirror B | (-2.5, 1.2, -3), start yaw -30°, **solution 45°** (turns -Z into +X) |
+| Pillar | x in [-0.5, 0.5], z in [2.5, 3.5] |
+| Exit alcove (south wall) | side walls x = ±1 to ±1.1, z in [4, 5]; door panel x in [-1, 1], z in [4, 4.1], 2.4 m tall; exit zone x in [-0.6, 0.6], z in [4.3, 4.9] |
+| Desk | x in [2.9, 4.6], z in [-4.9, -4.1], 0.77 m high (north-east) |
+| Crates | three, south-west corner (one stacked) |
+| Control panel | x in [1.5, 2.6], z in [4.55, 5], 1.3 m high, next to the door |
+
+The designed solution path is emitter, mirror A, mirror B, sensor (along z = 3, then x = -2.5, then z = -3). Props are placed outside these beam corridors. Because a reflection doubles any angle error, only the exact solution angles reach the sensor, which is intended.
+
+Helper functions: `playerBlockers` (obstacles, the door while `openAmount <= 0.9`, furniture, and a 0.8 × 0.8 m box per mirror stand) and `laserBlockers` (obstacles plus the door while closed).
+
+### 7.5 First-person camera (`game/camera.cpp`)
+
+`Camera` holds position, yaw and pitch, and provides `forward()`, `walkForward()`, `right()`, `look(dx, dy)` and `walk(forwardInput, rightInput, dt)`. Walking uses the horizontal vector, so looking up or down never lifts the player; diagonal input is normalised so W + D is not faster than W. Speed is 3 m/s, mouse sensitivity 0.0022 rad per pixel, pitch clamp ±85° (at exactly ±90° forward would be parallel to up and the view matrix would break).
+
+### 7.6 Viewing pipeline (`gfx/view.cpp`)
+
+Written by hand instead of using GLU.
+
+- **Perspective:** `top = near·tan(fovY/2)`, `right = top·aspect`, `glFrustum(-right, right, -top, top, near, far)` with fovY = 60°, near = 0.1, far = 50. The aspect ratio is recomputed from the framebuffer size every frame, so resizing does not stretch the image.
+- **LookAt:** `f = normalize(center - eye)`, `s = normalize(f × up)`, `u = s × f`. The view matrix is the **inverse** of the camera's placement: the rotation part has rows s, u, -f (OpenGL's camera looks down -Z, and the inverse of a rotation is its transpose), followed by `glTranslatef(-eye)`. The matrix is written column by column because OpenGL is column-major.
+
+### 7.7 Drawing primitives (`gfx/draw.cpp`)
+
+`drawGridQuad(origin, u, v, nu, nv, normal)`, `drawBox`, `drawBoxCentered`, `drawCylinder`, `drawDisc`, `drawRing`, `drawDome`. Every vertex has a normal: box faces use the face direction; the cylinder and the dome use the direction from the axis (or centre) to the surface point, which gives smooth shading. Big surfaces are split into a grid because fixed-function lighting is computed **per vertex**.
+
+### 7.8 Lighting (`gfx/lighting.cpp`)
+
+| Light | Setting |
+|---|---|
+| Global ambient | (0.05, 0.06, 0.09), very dim |
+| Flashlight (`GL_LIGHT0`) | Spotlight at the eye, direction = camera forward, warm white (1, 0.95, 0.8), cutoff 22° (half angle), exponent 12 (bright centre, soft edge), attenuation 1 / 0.05 / 0.02 (constant, linear, quadratic) |
+| Room light (`GL_LIGHT1`) | Positional white light at (0, 2.8, 0), cutoff 180° (not a spot), attenuation 1 / 0.02 / 0.005; diffuse and ambient scaled by a 0 to 1 level; fades in over 2 s with smoothstep |
+
+The light positions are set **right after the view matrix and outside any pushed matrix**, because OpenGL transforms a light's position and direction by the modelview matrix current at the moment of the call. Lighting uses `GL_COLOR_MATERIAL` (so `glColor` sets the material), `GL_NORMALIZE`, and at most two lights. A `flashlightPower` multiplier is reserved for the start-up flicker.
+
+### 7.9 Room, props and models (`gfx/props.cpp`)
+
+All geometry is built in code from the primitives above.
+
+- **Room shell:** floor, ceiling and four walls in 0.5 m cells, normals pointing into the room.
+- **Obstacles and door:** pillar and alcove walls; the orange door panel with two dark bands, which slides up by `openAmount × height`.
+- **Mirror** (object hierarchy): `glTranslatef` to the stand, then `glRotatef(yaw, 0, 1, 0)`, then everything is drawn in local coordinates, so the whole mirror turns as one object. Order matters: rotating first would swing it around the world origin. Parts: round base plate, post, four frame bars (highlight colour when targeted), dark back plate, and a pale glass panel whose front face is slightly recessed.
+- **Emitter:** red box flat against the west wall with a glowing, pulsing red lens.
+- **Sensor:** dark plate on the east wall, dark centre, and an emissive green ring that is dim until hit and bright and pulsing when hit.
+- **Lab dressing:** desk with a glowing monitor (blinking text lines) and keyboard; three wooden crates with dark edge frames; control panel with button lights and a status bar that is red until solved and green after; warning beacon (base, emissive dome and a dark spinning paddle); wall and corner pipes with brackets; ceiling fan; exit markers inside the alcove.
+- **Ceiling fan hierarchy:** rod and motor hang from the ceiling; then `glTranslatef` to the motor, `glRotatef(time·220°)` so everything below spins, and for each of four blades `glRotatef(90°·i)`, `glTranslatef` out from the hub, `glRotatef(12°)` for pitch. `glPushMatrix` and `glPopMatrix` keep each blade's transform from leaking to the next.
+- **Emissive parts** (lens, sensor ring, monitor, beacon, exit markers) switch lighting off while drawn so they glow in the dark room; `glPushAttrib` and `glPopAttrib` restore the state afterwards.
+- **Furniture is data** (`Level::props`): the same boxes are used for drawing and for collision, and test 10 checks that no prop is on the solution beam.
+
+### 7.10 Beam rendering (`gfx/laser_render.cpp`)
+
+Wide `GL_LINES` are unreliable in legacy OpenGL, so each segment is drawn as a **camera-facing quad** (billboard). The sideways direction is `cross(beamDirection, directionToCamera)`, perpendicular to both, so the quad's flat side always faces the camera; when looking straight along the beam it is nearly zero and the Y axis is used instead.
+
+- **State:** lighting off, blending on with `glBlendFunc(GL_SRC_ALPHA, GL_ONE)` (additive: overlapping glow adds up like light), depth **test** on (walls and the pillar hide the beam), depth **writes** off (beam quads do not hide each other). Drawn after all opaque geometry.
+- **Two passes:** a wide faint glow (half width 0.06, alpha 0.25) and a thin bright core (half width 0.012, colour (1, 0.25, 0.25)). Alpha pulses with `0.85 + 0.15·sin(8t)`.
+- **Glow spots** (triangle fans fading to transparent at the rim, always facing the camera) at the emitter lens, at every mirror hit, and at the end of the beam (large green-white on the sensor, small red on a wall).
+- **Beam to the sensor face:** the trace stops at the sensor's 0.4 m hit circle, so when the sensor is hit the drawn beam is extended to the closest point on the beam line to the sensor centre. The trace and its tests are unchanged.
+
+### 7.11 Interaction (`game/interaction.cpp`)
+
+- **Targeting:** `findTargetedMirror(eye, dir, mirrors, occluders, 3 m)` casts the view ray, finds the nearest mirror hit within 3 m, and ignores a mirror if the nearest blocking box (pillar, alcove walls, closed door, tested in 3D so low furniture does not hide a mirror) is closer.
+- **Rotation:** Q turns the targeted mirror +5° (counter-clockwise seen from above), E turns it -5° (clockwise). The first step happens in the key-press callback so even a very quick tap counts. `HoldRepeat` then adds repeated steps while the key stays down: after a 0.25 s delay, 12 steps per second, independent of frame rate and of the operating system's key-repeat setting. The new yaw is used immediately by both `traceLaser` and `drawMirror`, so the picture always matches the maths. R resets the mirrors.
+
+### 7.12 HUD and debug tools (`ui/hud.cpp`, `gfx/debug_draw.cpp`)
+
+- **HUD:** drawn last with `glOrtho(0, w, h, 0, -1, 1)` (pixel units, y downward), lighting and depth test off, previous state restored with matrix and attribute push and pop. Text uses stb_easy_font; each line is drawn twice (a dark copy shifted by one pixel, then the colour) for readability. The crosshair is four short lines with a gap, white normally and green over a mirror, with the hint "Q / E: turn mirror (angle)" under it.
+- **F3 overlay:** FPS, GPU name, position and angles, segment and hit counts, whether the sensor is hit, each mirror's yaw next to its solution yaw, the incidence and reflection angle of every hit, and the targeted mirror index.
+- **F4 debug drawing** (depth test off, drawn over everything): collision boxes in cyan, mirror normals in yellow, the traced beam in green, hit points as red crosses. This was designed to diagnose beam direction problems, for example a swapped normal and tangent.
+- Console log lines for state changes: mirror rotated to N degrees, sensor hit or lost, flashlight, room light, mirrors reset.
+
+### 7.13 Window, input and main loop (`main.cpp`)
+
+- **Window:** GLFW with default hints only (compatibility context), 4× multisampling requested, vsync on, 1280 × 720. The OpenGL vendor, renderer and version are printed at startup.
+- **Mouse:** cursor disabled (hidden and locked) with raw mouse motion when supported; the first cursor event after capturing is ignored to avoid a jump. Esc releases the mouse, a left click captures it again, a second Esc quits.
+- **Event-driven and polled input (Unit II):** one-shot actions (Esc, F, R, F3, F4, L, the first Q / E step, clicks) use GLFW callbacks; movement keys and the Q / E repeat are polled every frame.
+- **Frame order (viewing pipeline):**
+  1. compute delta time (clamped to 0.05 s so a lag spike cannot throw the player through a wall)
+  2. read WASD, move, resolve collisions
+  3. find the targeted mirror and apply Q / E repeats
+  4. **trace the laser** from the current mirror angles
+  5. clear colour and depth, set projection (`applyPerspective`), set view (`applyLookAt`)
+  6. set the lights
+  7. draw opaque lit geometry (room, obstacles, door, mirrors, emitter, sensor, props)
+  8. draw the beam (blended)
+  9. draw debug lines (if F4), then the HUD and text
+  10. swap buffers and poll events
+- A minimised window (zero width or height) skips drawing and waits for events.
+
+## 8. Testing
+
+Four test programs run with `ctest`; all pass in Release. They use an always-on `CHECK` macro instead of `assert`, which is removed in Release builds. Together they contain well over 100 individual checks.
+
+| Program | What it verifies |
+|---|---|
+| `test_laser` (11 tests) | 1 yaw -45° turns +X into +Z; 2 the back of a mirror absorbs the beam; 3 the beam stops at a wall; 4 an obstacle blocks the beam; 5 sensor hit and miss (and `hit` is reset); 6 two mirrors in a chain; 7 the bounce cap stops a loop between facing mirrors; 8 **every level is solved by its solution angles and is not solved at its start angles**; 9 hit info: incidence equals reflection (45° and 60° cases, none for the back face); 10 lab props stay clear of the solution beam; 11 yaw wrapping |
+| `test_collision` | Push-out from a box face, a corner and from inside a box; room limits; sliding along a wall in 100 small diagonal steps; Level 1: pillar, closed door, open door (player can enter the alcove), and a mirror stand are solid |
+| `test_interaction` | 3D ray-box; `rayMirror` for an unturned mirror and for four yaw angles (ray along the normal hits at 1.85 m); misses above and beside a mirror; `findTargetedMirror`: nearest wins, 3 m range, blocked by a wall but not by a low crate; `HoldRepeat` gives 8 to 9 steps in one second at both 60 and 30 fps, none before the initial delay, none after release |
+| `test_camera` | yaw 0 looks north, yaw 90° looks east, right vector, positive pitch looks up, pitch clamp at ±85°, yaw wraps into (-π, π], W moves north, D moves east at 3 m/s, diagonal speed equals straight speed |
+
+**Clean-clone check (Step 10):** a fresh `git clone` into a new folder configured, built in Release, passed all four test programs and started the game on the Intel GPU.
+
+**Manual checks done by the student after each step:** spinning triangle (Step 1); orbiting lit test scene (3); look and walk (4); room, walls, pillar, sliding (5); dark room with flashlight, F and L keys (6); all props in place (7); beam, F3 and F4, steering the beam to the sensor by hand (8, 9).
+
+**Not yet verified:** frame rate on the Intel GPU (F3 shows it), fullscreen and resize behaviour, long play sessions. These belong to Step 15.
+
+## 9. Problems met and how they were solved
+
+| Problem | Cause and solution |
+|---|---|
+| NVIDIA GPU did not work | The laptop has two GPUs. The "use NVIDIA" export was removed and the game runs on the Intel GPU (OpenGL 4.6), which is more than enough for this scene |
+| Build files inside OneDrive | OneDrive syncs and locks build output. The project was moved to `C:\Users\rishi\dev\laser-escape-room` |
+| Flashlight cone would look blocky | Lighting is per vertex. Walls, floor and ceiling are subdivided into 0.5 m cells |
+| Beam re-hits the mirror it just left | `ignore` index in `traceLaser` |
+| Wide laser lines are unreliable | Camera-facing quads with additive blending |
+| Beam seemed to stop 0.4 m before the sensor | The trace stops at the sensor's hit circle; the renderer extends the drawn beam to the sensor face |
+| Hard to aim at a turned panel | Ray moved into the mirror's local frame, a generous 0.3 m thick box |
+| Very quick Q / E taps could be missed by polling | The first step is applied in the key callback; polling only handles the repeat |
+| Zero-size window when minimised | Drawing is skipped while width or height is 0 |
+| Hidden bugs in beam logic | Unit tests written first (before any graphics), plus F3 and F4 debug tools |
+
+## 10. Decisions and deviations from the original plan
+
+- **Visual Studio 2026 Build Tools** instead of the 2022 version named in the plan (already installed, works the same).
+- **Intel GPU only** (see above).
+- **Project moved out of OneDrive.**
+- **`MirrorHit` added to the trace result** and an optional `hits` parameter on `traceLaser`, to support the physics readout that the optics-trainer framing asks for (Step 14). Existing calls are unchanged.
+- **Props are data** (`Level::props`) rather than hard-coded in the drawing code, so collision and drawing agree and a test can check beam clearance.
+- **Q turns counter-clockwise, E clockwise** (seen from above).
+- **Commit messages** are short plain one-liners written in the student's own style.
+- **Git push is manual** (done by the student); the remote is a public GitHub repository, and the phase 1 commit is tagged `phase1`.
+
+## 11. Mapping to the syllabus
+
+| Syllabus topic | Where it appears |
+|---|---|
+| Unit II: event-driven input | GLFW key, mouse-button and cursor callbacks; polled WASD; window events (resize, minimise) |
+| Unit IV: 3D transformations | `glTranslatef`, `glRotatef`, `glPushMatrix` / `glPopMatrix`; mirror, fan and beacon hierarchies |
+| Unit IV: viewing pipeline | Own `glFrustum` perspective and lookAt matrix, aspect handling on resize |
+| Unit IV: visible surface detection | Depth buffer; depth test on with depth writes off for the beam |
+| Unit IV: lighting | Ambient, spotlight with cutoff, exponent and attenuation, positional room light, per-vertex lighting, emissive parts |
+| Unit V: geometric modelling | Room, props and mirrors from boxes, cylinders, discs, rings and domes with normals |
+| Unit V: object hierarchies | Mirror (stand, frame, glass), ceiling fan (motor, hub, blades), beacon |
+| Unit V: collision detection | Circle-vs-box with sliding, ray-box (slab), ray-segment, ray-circle |
+| Unit V: behaviour modelling | Laser reflection model, aiming, hold-to-repeat; game state machine in Phase 2 |
+| CO4: real-world application | Optics trainer for school students; law of reflection shown live |
+
+## 12. Libraries and credits
+
+GLFW 3.4 (zlib/libpng licence), stb_easy_font 1.2 (MIT or public domain), miniaudio 0.11.26 (public domain or MIT No Attribution). Details in `CREDITS.md`. All game code, geometry and maths are original to this project; no model files, textures or shaders are used.
+
+## 13. Development history
+
+One commit per step, in the student's wording (oldest first):
+
+| Commit | Message |
+|---|---|
+| a59508a | initial env setup and requirements check |
+| cf71982 | use intel gpu only |
+| 1ee54ab | laser reflection logic and unit tests |
+| 601dd29 | basic shapes and camera setup |
+| 50ae211 | first person camera, mouse look and wasd movement |
+| 5120185 | plan: add optics trainer framing |
+| 4a69e02 | level 1 room, player collision and mirror hit info |
+| a4a17b6 | flashlight, ambient and room light |
+| 27146e6 | mirrors, emitter, sensor and lab props |
+| 4d3e86a | laser beam rendering, hud text and debug views |
+| 4d6573e | mirror aiming and q/e rotation |
+| 665eb43 | beam runs on to the sensor, skip drawing when minimised |
+| 06846c7 | phase 1 notes, diagrams and readme (tagged `phase1`) |
+
+## 14. Current limitations and Phase 2 plan
+
+**Not yet in the game:**
+- the sensor does not latch and does not open the door (the door is drawn closed and blocks the player and the beam)
+- the win flow, title screen, ending screen, pause (P), help overlay (H) and the physics readout panel
+- sound
+- the beacon and control panel already show the "solved" colours, but nothing sets the solved state yet
+- **L** is a temporary test key for the room light
+
+**Phase 2 steps:**
+- **11** Game state machine (title, playing, solved, door opening, door open, level complete), latched sensor, door slide with easing, exit zone, reset, pause
+- **12** Animation and effects: door slide, room-light fade on solve, beacon turning green, glow sparks at mirror hits, start-up emergency-light flicker
+- **13** Audio with miniaudio: ambient hum, laser hum, mirror click, door slide, success chime (generated by a Python script)
+- **14** HUD and screens: title screen, ending screen, help overlay, pause screen, and the application layer (physics readout "angle of incidence = angle of reflection", real-world line on the ending screen, "Law of reflection" in the help)
+- **15** Polish and testing: frame rate, resize and fullscreen, clean-clone build, three full play-throughs; optional Level 2
+- **16** Documentation: README, viva notes, report, presentation, poster, demo video, tag `final`
+
+## 15. Appendix: key constants
+
+| Quantity | Value |
+|---|---|
+| Room | 10 × 10 m, 3 m high |
+| Eye height / laser height | 1.6 m / 1.2 m |
+| Player radius / speed | 0.3 m / 3 m/s |
+| Mouse sensitivity | 0.0022 rad per pixel |
+| Pitch limit | ±85° |
+| Delta time clamp | 0.05 s |
+| Projection | 60° vertical field of view, near 0.1, far 50 |
+| Mirror | 1.2 × 1.6 m, step 5°, picking box 1.2 × 1.6 × 0.3 m |
+| Targeting range | 3 m |
+| Hold-to-repeat | 0.25 s delay, then 12 steps per second |
+| Max laser bounces | 8 |
+| Sensor radius | 0.4 m |
+| Lit surface cell size | 0.5 m |
+| Flashlight | cutoff 22°, exponent 12, attenuation 1 / 0.05 / 0.02 |
+| Room light | at (0, 2.8, 0), 2 s fade |
+| Beam | glow half width 0.06 (alpha 0.25), core 0.012, pulse 0.85 + 0.15·sin(8t) |
+
+### Controls
+
+| Input | Action |
+|---|---|
+| Mouse | Look around |
+| W A S D | Move |
+| Q / E | Turn the targeted mirror +5° / -5° (hold to repeat) |
+| Left click | Capture the mouse again after Esc |
+| F | Toggle the flashlight |
+| R | Reset the mirrors |
+| F3 / F4 | Debug text / debug drawing |
+| L | Fade the room light (temporary test key) |
+| Esc | Release the mouse; press again to quit |
