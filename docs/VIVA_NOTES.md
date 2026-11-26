@@ -71,3 +71,13 @@ Short explanations per module, added after each step.
 - **Mirror front/back:** the glass is on the local +Z side and recessed behind the frame; the back is a dark plate. This matches the maths: only the side the normal points to reflects.
 - **Props are data** (`Level::props`): the same boxes are used for collision and for drawing. Test 10 proves furniture never sits on the solution beam.
 - **Dome normals:** for a sphere the normal at a point is the direction from the centre to that point, which gives smooth shading.
+
+## Step 8 - Laser rendering (src/gfx/laser_render.cpp, debug_draw.cpp, ui/hud.cpp)
+
+- **The beam is drawn from the same data the maths produced:** `traceLaser` runs every frame on the current mirror yaws and returns segments; the renderer only draws them. So the picture can never disagree with the logic.
+- **Why billboards:** wide `GL_LINES` are unreliable in legacy OpenGL. Each segment becomes a quad whose sideways direction is `cross(beamDirection, directionToCamera)`, so it is perpendicular to both and its flat side always faces the camera. When we look straight down the beam that cross product is ~0, so we fall back to the Y axis.
+- **Additive blending** `glBlendFunc(GL_SRC_ALPHA, GL_ONE)`: result = source·alpha + existing colour. Overlapping glow adds up brighter, which looks like light. Two passes: a wide faint glow and a thin bright core.
+- **Depth test on, depth writes off:** walls and the pillar still hide the beam (test), but beam quads do not block each other or things drawn later (no write). It must be drawn **after** all opaque geometry, otherwise blending would use the wrong background.
+- **Frame order:** clear → projection → view → lights → opaque objects → beam (blended) → debug drawing → HUD text.
+- **HUD:** `glOrtho(0, w, h, 0, -1, 1)` gives pixel coordinates with y downward; lighting and depth test are disabled; the previous state is restored with `glPushAttrib/glPopAttrib` and matrix push/pop.
+- **F4 debug drawing** shows the normals, hit points and collision boxes, so a wrong beam direction can be diagnosed by looking (e.g. normal and tangent swapped).

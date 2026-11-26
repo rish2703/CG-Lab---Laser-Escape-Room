@@ -70,6 +70,13 @@ struct MirrorHit {
     float reflectionDeg = 0;  // angle between the outgoing beam and the normal: acos(r.n)
 };
 
+// Keeps a mirror yaw in (-180, 180] so it never grows without limit.
+inline float wrapYawDeg(float deg) {
+    while (deg >   180.0f) deg -= 360.0f;
+    while (deg <= -180.0f) deg += 360.0f;
+    return deg;
+}
+
 // Mirror helpers that follow the convention above (yaw in degrees).
 inline Vec2 mirrorNormalXZ(float yawDeg)  { float th = radians(yawDeg); return {  std::sin(th), std::cos(th) }; }
 inline Vec2 mirrorTangentXZ(float yawDeg) { float th = radians(yawDeg); return {  std::cos(th), -std::sin(th) }; }

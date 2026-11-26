@@ -28,3 +28,5 @@ Raw material for the project report and presentations.
 - [ ] Step 6: dark room lit only by the flashlight cone (floor and wall); same view with the room light on (press L)
 - [ ] Step 7: close-ups for the "3D modelling" slide: mirror with frame/stand, emitter with glowing lens, sensor ring, desk+monitor, crates, control panel+beacon, ceiling fan, pipes
 - Tests: test 10 (props clear of the solution beam) added; 3 test programs, all pass.
+- [ ] Step 8: screenshots of the beam: leaving the emitter, bouncing off mirror A, reaching the sensor (green glow); same view with F4 debug drawing; F3 overlay
+- Tests: test 11 (yaw wrapping) added.

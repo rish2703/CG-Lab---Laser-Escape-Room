@@ -1,18 +1,25 @@
-// main.cpp - Step 6: Level 1 room with collision and lighting.
-// The room is nearly dark; your flashlight (F toggles it) follows where you look.
-// Walk with WASD, look with the mouse. You cannot leave the room or walk through
-// the pillar, alcove walls, closed door or mirror stands.
-// Esc releases the mouse; click captures it again; Esc again quits.
-// TEMPORARY test key: L fades the room light on/off (the real trigger, solving
-// the puzzle, arrives in Step 11). The window title shows position and angles.
+// main.cpp - Step 8: laser beam rendering.
+// Level 1 room, flashlight, props and now the live laser: every frame the beam
+// is traced with traceLaser() and drawn as glowing billboards.
+//
+// Keys:  WASD move, mouse look, F flashlight, R reset mirrors,
+//        F3 debug text, F4 debug drawing (normals, hit points, collision boxes),
+//        Esc free the mouse / quit (click captures the mouse again).
+// TEMPORARY test keys (Step 9 replaces them with aiming + Q/E):
+//        Z / X turn mirror 0 by -5 / +5 degrees, C / V turn mirror 1,
+//        L fades the room light on/off.
 
 #include "gfx/gl.h"
 #include "gfx/view.h"
 #include "gfx/draw.h"
 #include "gfx/props.h"
 #include "gfx/lighting.h"
+#include "gfx/laser_render.h"
+#include "gfx/debug_draw.h"
+#include "ui/hud.h"
 #include "game/camera.h"
 #include "core/levels.h"
+#include "core/laser.h"
 #include "core/collision.h"
 #include <GLFW/glfw3.h>
 #include <cstdio>
@@ -29,6 +36,12 @@ struct AppState {
     bool  flashlightOn  = true;      // F toggles
     bool  roomLightWant = false;     // L toggles (temporary test key, Step 11 replaces it)
     float roomLightFade = 0.0f;      // 0..1 progress of the fade, moves towards the wanted state
+
+    bool  showDebugText = false;     // F3
+    bool  showDebugDraw = false;     // F4
+
+    const Level*        level = nullptr;
+    std::vector<Mirror> mirrors;     // working copy of the level's mirrors (their yaw changes in play)
 };
 
 static void captureMouse(GLFWwindow* window, AppState& app) {
@@ -42,20 +55,47 @@ static void releaseMouse(GLFWwindow* window, AppState& app) {
     app.mouseCaptured = false;
 }
 
-// Key pressed/released (one-shot keys only; WASD is polled every frame instead).
+// Turns a mirror by deltaDeg and prints the new angle.
+static void turnMirror(AppState& app, int index, float deltaDeg) {
+    if (index < 0 || index >= (int)app.mirrors.size()) return;
+    Mirror& m = app.mirrors[index];
+    m.yawDeg = wrapYawDeg(m.yawDeg + deltaDeg);
+    std::printf("mirror %d rotated to %.0f deg\n", index, m.yawDeg);
+}
+
+// Key pressed/released/repeated (one-shot keys only; WASD is polled every frame instead).
 static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {
     AppState& app = *(AppState*)glfwGetWindowUserPointer(window);
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+    const bool pressed = (action == GLFW_PRESS);
+
+    if (key == GLFW_KEY_ESCAPE && pressed) {
         if (app.mouseCaptured) releaseMouse(window, app);          // first Esc: free the mouse
         else glfwSetWindowShouldClose(window, GLFW_TRUE);          // second Esc: quit
     }
-    if (key == GLFW_KEY_F && action == GLFW_PRESS) {
+    if (key == GLFW_KEY_F && pressed) {
         app.flashlightOn = !app.flashlightOn;
         std::printf("flashlight %s\n", app.flashlightOn ? "on" : "off");
     }
-    if (key == GLFW_KEY_L && action == GLFW_PRESS) {               // temporary test key
+    if (key == GLFW_KEY_L && pressed) {                            // temporary test key
         app.roomLightWant = !app.roomLightWant;
         std::printf("room light fading %s\n", app.roomLightWant ? "on" : "off");
+    }
+    if (key == GLFW_KEY_F3 && pressed) app.showDebugText = !app.showDebugText;
+    if (key == GLFW_KEY_F4 && pressed) app.showDebugDraw = !app.showDebugDraw;
+    if (key == GLFW_KEY_R && pressed) {                            // reset the mirrors to their start angles
+        app.mirrors = app.level->mirrors;
+        std::printf("mirrors reset\n");
+    }
+
+    // TEMPORARY: rotate mirrors from the keyboard (hold to repeat).
+    if (action == GLFW_PRESS || action == GLFW_REPEAT) {
+        switch (key) {
+            case GLFW_KEY_Z: turnMirror(app, 0, -5.0f); break;
+            case GLFW_KEY_X: turnMirror(app, 0,  5.0f); break;
+            case GLFW_KEY_C: turnMirror(app, 1, -5.0f); break;
+            case GLFW_KEY_V: turnMirror(app, 1,  5.0f); break;
+            default: break;
+        }
     }
 }
 
@@ -100,18 +140,20 @@ int main() {
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);               // vsync
 
+    const char* glRenderer = (const char*)glGetString(GL_RENDERER);
     std::printf("GL_VENDOR   : %s\n", (const char*)glGetString(GL_VENDOR));
-    std::printf("GL_RENDERER : %s\n", (const char*)glGetString(GL_RENDERER));
+    std::printf("GL_RENDERER : %s\n", glRenderer);
     std::printf("GL_VERSION  : %s\n", (const char*)glGetString(GL_VERSION));
     std::fflush(stdout);
 
-    // Level 1: the mirrors are copied so we can rotate them later without touching the level data.
+    // Level 1. The mirrors are copied so we can rotate them without touching the level data.
     const Level& level = allLevels()[0];
-    std::vector<Mirror> mirrors = level.mirrors;
     float doorOpenAmount = 0.0f;               // 0 = closed (the door logic arrives in Step 11)
     const float PLAYER_RADIUS = 0.3f;
 
     AppState app;
+    app.level   = &level;
+    app.mirrors = level.mirrors;
     app.camera.pos = level.spawnPos;
     app.camera.yaw = radians(level.spawnYawDeg);
     glfwSetWindowUserPointer(window, &app);
@@ -130,14 +172,23 @@ int main() {
 
     double lastTime = glfwGetTime();
     double titleTimer = 0.0;
+    double fpsTimer = 0.0;
+    int    fpsFrames = 0;
+    float  fps = 0.0f;
+    bool   sensorWasHit = false;
 
     while (!glfwWindowShouldClose(window)) {
         // Delta time: seconds since the previous frame. Clamped to 0.05 s so a lag
         // spike can never throw the player a huge distance in one step.
         double now = glfwGetTime();
-        float dt = (float)(now - lastTime);
+        float rawDt = (float)(now - lastTime);
+        float dt = rawDt > 0.05f ? 0.05f : rawDt;
         lastTime = now;
-        if (dt > 0.05f) dt = 0.05f;
+
+        // Frames per second, averaged over half a second.
+        fpsTimer += rawDt;
+        ++fpsFrames;
+        if (fpsTimer >= 0.5) { fps = (float)(fpsFrames / fpsTimer); fpsTimer = 0.0; fpsFrames = 0; }
 
         // WASD is polled every frame (smooth movement); only while the mouse is captured.
         if (app.mouseCaptured) {
@@ -151,7 +202,7 @@ int main() {
             // Collision: the player is a circle on the floor (XZ plane). Push it out of
             // walls, pillar, door and mirror stands; this makes you slide along them.
             Vec2 p = toXZ(app.camera.pos);
-            resolvePlayer(p, PLAYER_RADIUS, playerBlockers(level, mirrors, doorOpenAmount), level.room.bounds);
+            resolvePlayer(p, PLAYER_RADIUS, playerBlockers(level, app.mirrors, doorOpenAmount), level.room.bounds);
             app.camera.pos.x = p.x;
             app.camera.pos.z = p.y;            // Vec2.y holds world Z
         }
@@ -160,6 +211,18 @@ int main() {
         float fadeStep = dt / 2.0f;
         if (app.roomLightWant) app.roomLightFade = clampf(app.roomLightFade + fadeStep, 0.0f, 1.0f);
         else                   app.roomLightFade = clampf(app.roomLightFade - fadeStep, 0.0f, 1.0f);
+
+        // ---- The laser: traced EVERY frame from the current mirror angles, so what you see
+        //      is always what the maths says. The closed door blocks the beam too.
+        Sensor sensor = level.sensor;                     // traceLaser resets and sets sensor.hit
+        std::vector<MirrorHit> hits;
+        std::vector<LaserSegment> segments = traceLaser(
+            level.emitter, app.mirrors, laserBlockers(level, doorOpenAmount < 0.5f),
+            level.room, sensor, 8, &hits);
+        if (sensor.hit != sensorWasHit) {
+            std::printf(sensor.hit ? "sensor hit\n" : "sensor lost\n");
+            sensorWasHit = sensor.hit;
+        }
 
         // Show position and angles in the title bar 4 times per second.
         titleTimer += dt;
@@ -196,15 +259,53 @@ int main() {
         // Lights: set right after the view matrix (see lighting.h for why).
         lightingUpdate(eye, app.camera.forward(), app.flashlightOn, roomLightLevel(app.roomLightFade));
 
+        // ---- 1) Opaque, lit geometry
+        float time = (float)now;
+        bool  solved = false;                      // Step 11 sets this when the sensor is hit
         drawRoomShell(level.room);
         drawObstacles(level);
         drawDoor(level.door, doorOpenAmount);
-        float time = (float)now;
-        bool  solved = false;                      // Step 11 sets this when the sensor is hit
-        for (const Mirror& m : mirrors) drawMirror(m, false);
+        for (const Mirror& m : app.mirrors) drawMirror(m, false);
         drawEmitter(level.emitter, time);
-        drawSensor(level.sensor, false, time);     // lit = false until the laser is drawn and traced (Step 8)
+        drawSensor(level.sensor, sensor.hit, time);
         drawLabProps(level, solved, time);
+
+        // ---- 2) The beam (blended, must come after everything opaque)
+        drawLaser(level.emitter, segments, hits, sensor.hit, eye, time);
+
+        // ---- 3) Debug drawing and 2D text, always last
+        if (app.showDebugDraw)
+            drawDebug(level, app.mirrors, segments, hits, doorOpenAmount);
+
+        if (app.showDebugText) {
+            char line[200];
+            float y = 8.0f;
+            const float step = 18.0f;
+            hudBegin(w, h);
+            std::snprintf(line, sizeof(line), "FPS %.0f", fps);
+            hudText(8, y, line, 2.0f, 1.0f, 1.0f, 0.4f); y += step;
+            std::snprintf(line, sizeof(line), "GPU %s", glRenderer ? glRenderer : "?");
+            hudText(8, y, line, 2.0f, 0.9f, 0.9f, 0.9f); y += step;
+            std::snprintf(line, sizeof(line), "pos %.2f %.2f %.2f   yaw %.0f  pitch %.0f",
+                          app.camera.pos.x, app.camera.pos.y, app.camera.pos.z,
+                          degrees(app.camera.yaw), degrees(app.camera.pitch));
+            hudText(8, y, line, 2.0f, 0.9f, 0.9f, 0.9f); y += step;
+            std::snprintf(line, sizeof(line), "laser: %d segments, %d mirror hits, sensor hit: %s",
+                          (int)segments.size(), (int)hits.size(), sensor.hit ? "YES" : "no");
+            hudText(8, y, line, 2.0f, 1.0f, 0.5f, 0.5f); y += step;
+            for (size_t i = 0; i < app.mirrors.size(); ++i) {
+                std::snprintf(line, sizeof(line), "mirror %d yaw %.0f  (solution %.0f)", (int)i,
+                              app.mirrors[i].yawDeg, level.solutionYawDeg[i]);
+                hudText(8, y, line, 2.0f, 0.7f, 0.9f, 1.0f); y += step;
+            }
+            for (size_t i = 0; i < hits.size(); ++i) {
+                std::snprintf(line, sizeof(line), "hit %d: incidence %.0f  reflection %.0f",
+                              (int)i, hits[i].incidenceDeg, hits[i].reflectionDeg);
+                hudText(8, y, line, 2.0f, 0.7f, 0.9f, 1.0f); y += step;
+            }
+            hudText(8, y, "temp keys: Z/X mirror 0, C/V mirror 1, R reset, F4 debug draw", 2.0f, 0.6f, 0.6f, 0.6f);
+            hudEnd();
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();

@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 7 - Props, models and lab dressing (done, waiting for the student to confirm)
-**Next step:** 8 - Laser rendering
+**Current step:** 8 - Laser rendering (done, waiting for the student to confirm)
+**Next step:** 9 - Mirror targeting and rotation
 
 ## Machine
 
@@ -43,6 +43,13 @@
 - Fan and beacon already spin (driven by `time`); Step 12 only adds the solve sequence (beacon turns green via the `solved` flag, door slide, light fade).
 - `main.cpp` still passes `solved = false` and `lit = false`; Steps 8 and 11 feed the real values.
 
+- Beam rendering: `gfx/laser_render.cpp` `drawLaser(emitter, segments, hits, sensorHit, eye, time)`: camera-facing quads, additive blending (SRC_ALPHA, ONE), depth test on, depth writes off, two passes (glow w=0.06 a=0.25, core w=0.012) plus radial glow spots at the lens, each mirror hit and the end of the beam (big green-white on the sensor).
+- `traceLaser` runs EVERY frame in `main.cpp` on `app.mirrors` (a working copy of the level's mirrors; R resets it). The door blocks the beam while `doorOpenAmount < 0.5`.
+- HUD text helper `ui/hud.cpp` (hudBegin/hudText/hudEnd, stb_easy_font). F3 = debug text, F4 = debug drawing (`gfx/debug_draw.cpp`: collision boxes cyan, mirror normals yellow, beam segments green, hit points red).
+- TEMPORARY keys in `main.cpp` (remove in Step 9): Z/X rotate mirror 0, C/V rotate mirror 1 (5 degrees per press, hold repeats at the OS key-repeat rate), L fades the room light.
+- Solving by hand (start 30/-30): mirror 0 needs -165 deg (33 presses of Z) to reach -135; mirror 1 needs +75 deg (15 presses of V) to reach 45.
+- `wrapYawDeg()` is in `core/types.h` (test 11). Sensor glows when hit, but there is no latch yet (Step 11).
+
 ## Known issues
 
 - None yet.
@@ -57,3 +64,4 @@
 - Step 5: Level 1 room (floor, ceiling, walls, pillar, alcove, door), player collision with sliding, 3 test programs pass. Also prepared `MirrorHit` info in `traceLaser` for the Step 14 physics readout.
 - Step 6: ambient + flashlight + room light with fade, F toggles the flashlight, L (temporary) tests the room light.
 - Step 7: proper mirrors, emitter, sensor, door bands, lab dressing (desk+monitor, crates, control panel+beacon, pipes, ceiling fan, exit markers), new draw shapes (ring, dome), test 10.
+- Step 8: live laser beam rendering, mirror-hit/lens/sensor glows, HUD text, F3 overlay, F4 debug drawing, temporary mirror keys, test 11.

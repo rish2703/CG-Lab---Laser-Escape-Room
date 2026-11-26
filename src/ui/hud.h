@@ -1,0 +1,17 @@
+// hud.h - 2D text on top of the 3D scene (PLAN.md section 9.8).
+// Draw the HUD LAST, after all 3D drawing:
+//     hudBegin(width, height);
+//     hudText(10, 10, "hello", 2.0f, 1, 1, 1);
+//     hudEnd();
+#pragma once
+
+// Switches to a pixel-based 2D view: (0,0) is the top-left corner, y grows
+// downward, and lighting/depth test are off. Pass the framebuffer size in pixels.
+void hudBegin(int width, int height);
+
+// Restores the 3D state saved by hudBegin.
+void hudEnd();
+
+// Draws one line of text with its top-left corner at (x, y) pixels.
+// `scale` enlarges the small built-in font (2 is comfortable to read).
+void hudText(float x, float y, const char* text, float scale, float r, float g, float b);

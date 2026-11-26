@@ -208,6 +208,17 @@ static void test10_propsClearOfBeam() {
     }
 }
 
+// 11. Yaw wrapping keeps angles in (-180, 180].
+static void test11_wrapYaw() {
+    CHECK(near(wrapYawDeg(0.0f), 0.0f));
+    CHECK(near(wrapYawDeg(180.0f), 180.0f));
+    CHECK(near(wrapYawDeg(-180.0f), 180.0f));        // -180 and 180 are the same direction; we use +180
+    CHECK(near(wrapYawDeg(185.0f), -175.0f));
+    CHECK(near(wrapYawDeg(-185.0f), 175.0f));
+    CHECK(near(wrapYawDeg(365.0f), 5.0f));
+    CHECK(near(wrapYawDeg(-135.0f - 5.0f), -140.0f));
+}
+
 // ---------------------------------------------------------------------------
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -226,6 +237,7 @@ int main() {
     run("8 every level solvable, not pre-solved", test8_levelsSolvable);
     run("9 hit info: incidence = reflection angle", test9_hitInfo);
     run("10 props are clear of the solution beam", test10_propsClearOfBeam);
+    run("11 yaw wraps into (-180, 180]", test11_wrapYaw);
     std::printf(g_failures == 0 ? "\nALL TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
