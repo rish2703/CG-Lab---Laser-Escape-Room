@@ -19,3 +19,4 @@ Raw material for the project report and presentations.
 ## Screenshots to take
 
 - [ ] Step 1: smoke-test window with the spinning triangle (optional, shows the toolchain works)
+- [ ] Step 3: test scene with lit cube, cylinder and disc (shows own perspective/lookAt + depth buffer)

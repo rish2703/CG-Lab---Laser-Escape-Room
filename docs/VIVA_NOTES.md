@@ -19,4 +19,13 @@ Short explanations per module, added after each step.
 - **Reflection:** `r = d − 2(d·n)n` with unit `n`. It flips the part of `d` along the normal and keeps the part along the surface. Only the front face reflects: `d·n < 0` means the beam is coming *towards* the face the normal points out of.
 - **Trace loop:** find the nearest hit among mirrors, obstacle boxes (slab method), room walls (exit distance of the room box) and the sensor circle; add a segment; reflect at a mirror front, otherwise stop. `ignore` = the mirror we just left (else we hit it again at t ≈ 0). `maxBounces` stops infinite loops between facing mirrors.
 - **Slab method:** a box = overlap of an X-slab and a Z-slab. Inside the box between the *latest entry* and the *earliest exit*; if latest entry > earliest exit, the ray misses.
-- **Tests:** 8 tests with an always-on `CHECK` macro (plain `assert` disappears in Release builds). Test 8 proves every level is solvable and does not start solved.
+- **Tests (Step 2):** 8 tests with an always-on `CHECK` macro (plain `assert` disappears in Release builds). Test 8 proves every level is solvable and does not start solved.
+
+## Step 3 - Viewing pipeline and drawing helpers (src/gfx/view.cpp, draw.cpp)
+
+- **Pipeline per frame:** clear colour + depth → `GL_PROJECTION`: `applyPerspective` → `GL_MODELVIEW`: `applyLookAt` → set lights → draw objects (each inside `glPushMatrix`/`glPopMatrix` with its own `glTranslatef`/`glRotatef`).
+- **Perspective (our gluPerspective):** `top = near · tan(fovY/2)`, `right = top · aspect`, then `glFrustum(−right, right, −top, top, near, far)`. Near must be > 0, otherwise the depth buffer breaks. The aspect ratio is recomputed every frame from the framebuffer size, so resizing doesn't stretch the image.
+- **LookAt (our gluLookAt):** `f = normalize(center − eye)`, `s = normalize(f × up)`, `u = s × f`. The view matrix is the **inverse** of the camera's placement: the rotation's rows are s, u, −f (a rotation's inverse is its transpose), then `glTranslatef(−eye)`. OpenGL's camera looks down −Z, hence −f. OpenGL matrices are **column-major**.
+- **Depth buffer:** stores the distance of the nearest surface drawn so far at each pixel; a new pixel is drawn only if it is nearer. This is visible-surface detection (Unit IV), so drawing order doesn't matter for solid objects.
+- **Normals:** each vertex needs `glNormal3f` for lighting. Box faces use the face direction; the cylinder side uses `(cos a, 0, sin a)` per vertex so it looks round (smooth shading). Large surfaces are split into a grid because fixed-function lighting is calculated **per vertex**.
+- `glTranslatef` then `glRotatef` = the object spins about its *own* centre. The reverse order would swing it around the world origin.

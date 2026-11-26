@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 2 - Laser tracing and tests (done, waiting for the student to confirm)
-**Next step:** 3 - Math, view and drawing helpers
+**Current step:** 3 - Math, view and drawing helpers (done, waiting for the student to confirm)
+**Next step:** 4 - First-person camera and input
 
 ## Machine
 
@@ -20,6 +20,12 @@
 - `laserBlockers(level, doorClosed)` = obstacles + the door panel while closed.
 - Alcove side walls are 0.1 m thick: x in [-1.1, -1.0] and [1.0, 1.1], z in [4.0, 5.0]. Door panel is 2.4 m tall.
 
+- The student does not want viva questions after each step; remind them at the end of the project (Step 16) and offer viva practice then.
+- `gfx/gl.h` is the one place that includes the OpenGL header (windows.h first on Windows).
+- `drawGridQuad(origin, u, v, nu, nv, normal)`: corners origin, +u, +u+v, +v; pick u, v so that u x v points along the normal (counter-clockwise seen from the front).
+- `drawCylinder` stands on y = 0 along +Y; `drawDisc` lies in XZ facing +Y. Use transforms to place/orient them.
+- Step 3 `main.cpp` has a temporary directional test light; Step 6 replaces it with the flashlight and room light.
+
 ## Known issues
 
 - None yet.
@@ -28,4 +34,5 @@
 
 - Step 0: environment doctor - all tools present, nothing installed; MSVC + CMake + OpenGL test build ran.
 - Step 1: skeleton, CMake + GLFW 3.4, single headers downloaded, spinning triangle on Intel UHD (OpenGL 4.6). Confirmed by the student.
-- Step 2: `vec.h`, `types.h`, `collision.cpp` (ray helpers), `laser.cpp` (`traceLaser`), `levels.cpp` (Level 1), `tests/test_laser.cpp` - all 8 tests pass in Release.
+- Step 2: `vec.h`, `types.h`, `collision.cpp` (ray helpers), `laser.cpp` (`traceLaser`), `levels.cpp` (Level 1), `tests/test_laser.cpp` - all 8 tests pass in Release. Confirmed by the student.
+- Step 3: `gfx/view.cpp` (own perspective via glFrustum, own lookAt via glMultMatrixf), `gfx/draw.cpp` (grid quad, box, cylinder, disc with normals), orbiting lit test scene.

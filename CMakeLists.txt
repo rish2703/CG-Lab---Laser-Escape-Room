@@ -61,6 +61,8 @@ set_project_warnings(game_core)
 # ---------------------------------------------------------------------------
 add_executable(laser_escape
     src/main.cpp
+    src/gfx/view.cpp
+    src/gfx/draw.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)
 target_link_libraries(laser_escape PRIVATE game_core glfw OpenGL::GL)
