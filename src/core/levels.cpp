@@ -36,8 +36,10 @@ static Level makeLevel1() {
     // New levels must NOT have this (requireAllMirrors stays true and the audit test checks it).
     L.requireAllMirrors = false;
 
-    // Pillar in the middle of the straight path (z = 3).
-    L.obstacles.push_back({ { -0.5f, 0.0f, 2.5f }, { 0.5f, 3.0f, 3.5f } });
+    // Pillar in the middle of the straight path (z = 3). PLAN.md has it 1 m deep (z 2.5..3.5); it is 0.6 m deep
+    // here (z 2.7..3.3) so the gap to the alcove walls (z = 4.0) is 0.7 m: a 0.6 m wide player can walk
+    // straight to the exit instead of squeezing past the corners (found by tests/test_layout.cpp).
+    L.obstacles.push_back({ { -0.5f, 0.0f, 2.7f }, { 0.5f, 3.0f, 3.3f } });
 
     // Exit alcove on the south wall: two thin side walls + the door panel.
     L.obstacles.push_back({ { -1.1f, 0.0f, 4.0f }, { -1.0f, 3.0f, 5.0f } });   // west side wall

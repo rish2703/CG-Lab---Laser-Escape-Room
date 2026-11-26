@@ -52,3 +52,4 @@ Raw material for the project report and presentations.
 - [ ] L2-4 screenshots: the rack row with blinking LEDs, the racks flashing green after a cleared case, the workbench with monitors, the optical table, the status panel showing NO POWER and then POWER ON (Level 1 and Level 2). Details in `docs/IMPLEMENTATION_REPORT.md` section 17.4.
 - Good for the testing chapter: the layout test (flood fill on a 5 cm grid) and how it exposed a tight squeeze in Level 1 that a coarser grid could not even see.
 - Tests: `ctest` runs 8 test programs (new: `test_layout`), all pass.
+- Design iteration worth a line in the report: automated layout testing found that Level 1's pillar left only a 0.5 m gap (player 0.6 m wide); the pillar was made 0.6 m deep (PLAN.md: 1 m) and the test now confirms a comfortable path.

@@ -67,9 +67,10 @@ int main() {
         const Level& L = allLevels()[0];
         auto blockers = playerBlockers(L, L.mirrors, 0.0f);
 
-        Vec2 c{ 0.0f, 2.0f };                       // walking south into the pillar (z 2.5..3.5)
+        const float pillarSouthFace = L.obstacles[0].min.z;   // the pillar is the first obstacle (north face z = 2.7)
+        Vec2 c{ 0.0f, 2.0f };                       // walking south into the pillar
         for (int i = 0; i < 40; ++i) { c.y += 0.05f; resolvePlayer(c, R, blockers, L.room.bounds); }
-        CHECK(near(c.y, 2.5f - R));
+        CHECK(near(c.y, pillarSouthFace - R));
 
         Vec2 d{ 0.0f, 3.0f };                       // walking south into the closed door at z = 4.0
         d.x = 0.0f;

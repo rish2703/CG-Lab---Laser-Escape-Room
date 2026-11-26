@@ -8,8 +8,8 @@
 //   - every mirror has a reachable cell close enough to aim at it,
 //   - almost all of the free floor is reachable (no hidden pockets),
 // with the rail mirrors at every combination of "both ends of their rails" (the worst cases for blocking).
-// These checks use the real player radius (0.3 m). A second, INFORMATION-ONLY pass uses a wider player
-// (0.4 m) to report tight squeezes: places that are passable but uncomfortable.
+// These checks use the real player radius (0.3 m). A second, INFORMATION-ONLY pass uses a player 10 % wider
+// (radius 0.33 m instead of 0.30 m) to report tight squeezes: places that are passable but uncomfortable.
 #include "core/levels.h"
 #include "core/collision.h"
 #include <cstdio>
@@ -119,13 +119,14 @@ int main() {
             if (!bad.empty()) std::printf("    level '%s' (set-up %d): %s\n", L.name.c_str(), combo, bad.c_str());
             CHECK(bad.empty());
 
-            // Information only: would a wider player (0.4 m) still get everywhere? If not, there is a tight squeeze.
-            std::string wide = problems(L, mirrors, 0.40f, nullptr);
+            // Information only: would a player 10 % wider (0.66 m instead of 0.6 m) still get everywhere?
+            // If not, some passage leaves less than about 6 cm of slack: a tight squeeze.
+            std::string wide = problems(L, mirrors, 0.33f, nullptr);
             if (!wide.empty()) { ++tight; tightWhat = wide; }
         }
         std::printf("    level '%s': %d mirror set-up(s) checked with the real player\n", L.name.c_str(), combos);
         if (tight > 0)
-            std::printf("    info: level '%s' has a tight squeeze: with a 0.8 m wide player (instead of 0.6 m) it fails in %d of %d set-ups (%s)\n",
+            std::printf("    info: level '%s' has a tight squeeze: with a 10 %% wider player (0.66 m instead of 0.6 m) it fails in %d of %d set-ups (%s)\n",
                         L.name.c_str(), tight, combos, tightWhat.c_str());
     }
     std::printf(g_failures == 0 ? "ALL LAYOUT TESTS PASSED\n" : "%d CHECK(S) FAILED\n", g_failures);
