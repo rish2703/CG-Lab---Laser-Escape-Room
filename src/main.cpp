@@ -18,6 +18,7 @@
 #include "gfx/laser_render.h"
 #include "gfx/debug_draw.h"
 #include "ui/hud.h"
+#include "audio/audio.h"
 #include "game/camera.h"
 #include "game/interaction.h"
 #include "game/game.h"
@@ -60,6 +61,7 @@ static void releaseMouse(GLFWwindow* window, AppState& app) {
 static bool turnMirror(AppState& app, int index, float deltaDeg) {
     if (!app.game.turnMirror(index, deltaDeg)) return false;
     std::printf("mirror %d rotated to %.0f deg\n", index, app.game.mirrors()[index].yawDeg);
+    audioPlay(Sfx::MirrorClick);                // a click on every 5 degree step
     return true;
 }
 
@@ -181,6 +183,8 @@ int main() {
     std::printf("GL_VERSION  : %s\n", (const char*)glGetString(GL_VERSION));
     std::fflush(stdout);
 
+    audioInit();                       // sound is optional: if it fails, the game just stays silent
+
     const float PLAYER_RADIUS = 0.3f;
 
     AppState app;                      // the game starts on the title screen
@@ -255,9 +259,12 @@ int main() {
 
         // ---- The game: traces the laser, latches the solve, moves the door, checks the exit
         GameEvents ev = game.update(dt, toXZ(app.camera.pos));
-        if (ev.solved)        std::printf("sensor hit: level solved\n");
-        if (ev.doorOpening)   std::printf("door opening\n");
-        if (ev.levelComplete) std::printf("level complete\n");
+        if (ev.solved)        { std::printf("sensor hit: level solved\n"); audioPlay(Sfx::Success); }
+        if (ev.doorOpening)   { std::printf("door opening\n");            audioPlay(Sfx::DoorSlide); }
+        if (ev.levelComplete) { std::printf("level complete\n");          audioPlay(Sfx::Success); }
+
+        // The laser hum plays while a level is being played (not on the title or ending screen, not paused).
+        audioSetLaserHum(game.interactive() && !game.paused());
 
         // A level was (re)loaded: put the player at its spawn point.
         if (game.takeSpawnRequest()) {
@@ -403,6 +410,7 @@ int main() {
         glfwPollEvents();
     }
 
+    audioShutdown();
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

@@ -72,9 +72,15 @@ add_executable(laser_escape
     src/game/camera.cpp
     src/game/interaction.cpp
     src/game/game.cpp
+    src/audio/audio.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)
 target_link_libraries(laser_escape PRIVATE game_core glfw OpenGL::GL)
+if (NOT WIN32)
+    # miniaudio needs the dynamic loader and threads on Linux/macOS
+    find_package(Threads REQUIRED)
+    target_link_libraries(laser_escape PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+endif()
 set_project_warnings(laser_escape)
 
 # Copy assets/ next to the executable after every build, so sounds are found

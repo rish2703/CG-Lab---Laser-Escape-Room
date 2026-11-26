@@ -10,7 +10,7 @@ CS373IA Computer Graphics and Virtual Reality - Lab mini project.
 - C++17 compiler (Windows: Visual Studio Build Tools with "Desktop development with C++")
 - CMake 3.20 or newer
 - Git (CMake uses it to download GLFW)
-- Python 3 (only to regenerate the sound files)
+- Python 3 (only to regenerate the sound files: `python tools/gen_sounds.py`; the generated WAVs are already in `assets/sounds/`)
 
 ## Build and run (Windows, PowerShell)
 

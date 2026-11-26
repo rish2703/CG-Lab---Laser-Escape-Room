@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 12 - Animation and effects (done, waiting for the student to confirm)
-**Next step:** 13 - Audio
+**Current step:** 13 - Audio (done, waiting for the student to confirm by ear)
+**Next step:** 14 - HUD, title and ending screens, application layer
 
 ## Machine
 
@@ -69,6 +69,12 @@
 - `Game::flashlightPower()` = `flickerPower(levelClock)`; the clock restarts on every level load and on R, stops while paused, and the title screen is always 1. `lightingUpdate` already had the power parameter.
 - `drawLaser` draws sparks at every mirror hit (warm white, seed = mirror index so they stay stable) and a green shower at the sensor face while the beam touches it.
 
+- Audio: `tools/gen_sounds.py` writes 5 WAVs into `assets/sounds/` (22,050 Hz mono 16-bit; ambient 4 s and laser_hum 2 s are seamless loops with whole numbers of cycles; mirror_click, door_slide, success_chime are one-shots). `tools/check_sounds.py` verifies format, length, loudness, loop joins and quiet ends. The WAVs are COMMITTED so a clean clone needs no Python.
+- `audio/audio.cpp` wraps miniaudio (the only file with MINIAUDIO_IMPLEMENTATION; MA_NO_ENCODING, MA_NO_GENERATION, MA_NO_FLAC, MA_NO_MP3; warnings silenced with a pragma around the include). API: `audioInit`, `audioShutdown`, `audioAvailable`, `audioPlay(Sfx)`, `audioSetLaserHum(bool)`. One-shots keep a pool of 4 decoded copies each (round robin) so quick repeats overlap. The sound folder is found next to the exe (`assets/sounds`, copied by CMake), then `../../assets/sounds`, then `assets/sounds` in the working directory. No device or no files: one console line and the game runs silently (both checked).
+- Hooks in `main.cpp`: mirror click on every successful 5 degree step, success chime on `ev.solved` and `ev.levelComplete`, door slide on `ev.doorOpening`, laser hum while `interactive && !paused` (set every frame; only started or stopped when the value changes, so loops never stack), ambient from `audioInit` for the whole session. Volumes: ambient 0.35, laser hum 0.30, click 0.8, door 0.9, chime 0.9.
+- Verified here: audio engine starts on the student's headphones, sounds are found even when the game is started from another folder, and the game runs when the assets are missing. NOT verified by ear (cannot hear): timing, loudness balance, loop smoothness; the student confirms.
+- `assets/sounds/.gitkeep` was removed (the folder now has real files). A stale copy remains in `build/Release/assets/sounds`; harmless.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -89,3 +95,4 @@
 - Step 10: integration review, beam-to-sensor fix, minimised-window guard, clean-clone build and all 4 test programs pass, Phase 1 diagrams and notes, tag `phase1`.
 - Step 11: game state machine, latched sensor, door slide and light fade, exit zone, ending, reset, pause, title screen; new `test_game` (5 test programs pass).
 - Step 12: start-up flashlight flicker, glow sparks at mirror hits and at the sensor, new `test_effects` and flicker tests in `test_game` (6 test programs pass).
+- Step 13: generated sound effects, miniaudio audio module, sounds hooked to mirror turns, solve, door, ending; hum and ambient loops; works without an audio device.

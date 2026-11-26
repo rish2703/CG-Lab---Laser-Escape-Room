@@ -110,3 +110,13 @@ Short explanations per module, added after each step.
 - **Pseudo-random but repeatable:** an integer hash gives each spark its own direction, speed and phase; the same inputs always give the same picture.
 - **Start-up flicker:** the flashlight brightness is multiplied by a value that randomly dips during the first 1.4 s and then settles; it is applied to the light's diffuse colour, so the fixed-function lighting does the rest.
 - **Additive blending again:** sparks use the same billboard glow as the beam: bright dots that add to what is behind them, with depth writes off.
+
+## Step 13 - Audio (src/audio/audio.cpp, tools/gen_sounds.py)
+
+- **Sound is a list of samples.** A 22,050 Hz mono sound has 22,050 numbers per second; each sample of a sine tone is `sin(2 pi f t)`. We generate every effect in Python and write it as a 16-bit WAV file.
+- **Seamless loop:** the end of the sound must join the start without a jump. Using a whole number of cycles of every sine in the loop length makes the end phase equal the start phase (55 Hz x 4 s = 220 cycles).
+- **Envelope:** a click or chime is a tone multiplied by a curve (quick attack, exponential decay). The decay to near zero at the end avoids a pop.
+- **Library vs our code:** miniaudio does the hard part (talking to the sound device, mixing, decoding); our wrapper only loads files and plays them at the right game events. The game also works if audio fails.
+- **Event driven:** sounds are triggered by game events (`solved`, `doorOpening`, a mirror step), not by polling the state, so each sound plays exactly once per event.
+- **Pool of voices:** each one-shot has 4 copies played round robin, so overlapping clicks do not cut each other off.
+- **Loops start only on a change:** calling `audioSetLaserHum` every frame is safe because it acts only when the requested state differs, so loops cannot stack.

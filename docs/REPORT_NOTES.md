@@ -39,3 +39,4 @@ Raw material for the project report and presentations.
 - Tests: new `test_game`; `ctest` now runs 5 test programs, all pass. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.1.
 - [ ] Step 12: screenshots of the sparks at a mirror hit, the green shower at the sensor, and the solve sequence in 3 frames (sensor glow with green beacon, door half open, room lit). A short video of the start-up flicker is a good demo item.
 - Tests: new `test_effects` and flicker tests in `test_game`; `ctest` runs 6 test programs, all pass. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.2.
+- Step 13 (sound): table of the five sounds and where they trigger is in `docs/IMPLEMENTATION_REPORT.md` section 16.3. Screenshot idea: the terminal line `audio: ready (...)` and the output of `python tools/check_sounds.py` for the testing chapter. A waveform plot of one loop (for example with Audacity) makes a good figure for the sound section.

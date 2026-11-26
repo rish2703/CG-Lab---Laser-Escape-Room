@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 and 12). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11, 12 and 13). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -466,3 +466,41 @@ LevelComplete --Enter--> Playing (level 1)
 **Test result worth noting:** the first version of the spark test failed because sparks could end up about 1.2 m from the hit point (a long flight plus a large drop). The effect was tuned (shorter reach, weaker gravity) so the sparks stay small, and the test passes.
 
 **Why not a particle system:** the plan lists particle systems as out of scope. Because every spark is a closed-form function of time, there is nothing to spawn, update or delete.
+
+### 16.3 Step 13: audio
+
+**Sounds** (`tools/gen_sounds.py`, Python standard library only: `wave`, `struct`, `math`, `random`). All files are 22,050 Hz, mono, 16-bit and are generated, not recorded, so there are no licensing questions.
+
+| File | Length | Kind | How it is made |
+|---|---|---|---|
+| `ambient.wav` | 4.0 s | loop | 55, 110 and 165 Hz sines with a very slow swell (one cycle per loop), quiet |
+| `laser_hum.wav` | 2.0 s | loop | 220, 330 and 440 Hz sines with a 4 Hz amplitude wobble |
+| `mirror_click.wav` | 0.05 s | one-shot | noise burst plus a 1.8 kHz tone, decaying with time constant 7 ms |
+| `door_slide.wav` | 1.8 s | one-shot | white noise through a one-pole low-pass, plus a 70 Hz rumble, faded in over 0.3 s and out over 0.5 s |
+| `success_chime.wav` | 1.2 s | one-shot | C5, E5, G5 (523.25, 659.25, 783.99 Hz) started 0.15 s apart, each with a 5 ms attack and a 0.35 s decay, second harmonic at 30 %, 0.1 s fade at the end |
+
+**Seamless loops.** A loop sounds clean when its last sample flows into its first. Every sine in a loop has a whole number of cycles in the loop length (for example 55 Hz x 4 s = 220 cycles, 4 Hz x 2 s = 8 cycles), so the waveform at the end equals the waveform at the start. `tools/check_sounds.py` verifies this numerically: the jump from the last sample to the first (412 and 1240 units) is no bigger than the largest ordinary step between neighbouring samples (485 and 1459). It also checks the format, the lengths, that nothing clips (peaks 0.5 to 0.7), and that the one-shots end almost silent so they do not click.
+
+**Audio module** (`src/audio/audio.h/.cpp`). A thin wrapper around miniaudio's high-level engine. It is the only file that defines `MINIAUDIO_IMPLEMENTATION` (the library is one header that must be compiled exactly once) and it is kept in its own `.cpp` because it is slow to compile. Unused parts of the library are switched off (`MA_NO_ENCODING`, `MA_NO_GENERATION`, `MA_NO_FLAC`, `MA_NO_MP3`) because only WAV playback is needed.
+
+- **API:** `audioInit`, `audioShutdown`, `audioAvailable`, `audioPlay(Sfx)`, `audioSetLaserHum(bool)`.
+- **Loading:** every file is decoded into memory once (`MA_SOUND_FLAG_DECODE`) as a flat, non-3D sound. Each one-shot has a pool of four copies played round robin, so the 12-per-second mirror clicks can overlap without cutting each other off.
+- **Finding the files:** CMake copies `assets/` next to the executable after every build, and the module looks there first (using `GetModuleFileName` on Windows), then in `../../assets/sounds`, then in the working directory. The game therefore finds its sounds no matter which folder it is started from (checked by starting it from `C:\Windows`).
+- **Robust without sound:** if the audio engine cannot start (no device) or the files are missing, `audioInit` prints one line and every other function does nothing. Both cases were tested: the game keeps running.
+- **Loops never stack:** `audioSetLaserHum` is called every frame but only starts or stops the loop when the requested state changes.
+
+**Where each sound is triggered** (`main.cpp`, from game events):
+
+| Sound | Trigger |
+|---|---|
+| Ambient hum | starts with the program, plays for the whole session |
+| Laser hum | while a level is being played and not paused (not on the title or ending screen) |
+| Mirror click | every successful 5 degree mirror step, including each repeat while a key is held |
+| Success chime | `GameEvents::solved` (the sensor is hit) and `levelComplete` (the ending) |
+| Door slide | `GameEvents::doorOpening` (the 1.8 s sound matches the 2 s door) |
+
+**Volumes:** ambient 0.35, laser hum 0.30, mirror click 0.8, door 0.9, chime 0.9.
+
+**Verification.** Machine-checked: the audio engine starts on the student's headphones, the sound files are found from another working folder, the game runs without the assets folder, and `check_sounds.py` passes. Judged by ear by the student: timing, loudness balance and how the loops sound.
+
+**Build notes.** On Linux and macOS, miniaudio needs the dynamic loader and threads, which `CMakeLists.txt` links (`Threads::Threads`, `${CMAKE_DL_LIBS}`, `m`) for non-Windows builds.
