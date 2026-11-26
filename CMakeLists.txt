@@ -69,6 +69,7 @@ add_executable(laser_escape
     src/gfx/laser_render.cpp
     src/gfx/debug_draw.cpp
     src/ui/hud.cpp
+    src/ui/screens.cpp
     src/game/camera.cpp
     src/game/interaction.cpp
     src/game/game.cpp

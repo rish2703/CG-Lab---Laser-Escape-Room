@@ -35,11 +35,14 @@ ctest --test-dir build -C Release --output-on-failure
 | Q / E | Rotate the mirror under the crosshair by 5° (hold to repeat) |
 | Left click | Capture the mouse again after Esc |
 | F | Toggle flashlight |
-| R | Reset the mirrors |
+| R | Restart the level |
+| P | Pause |
+| H | Help (controls and the law of reflection) |
+| Enter / click | Start the game, play again |
 | F3 / F4 | Debug overlay / debug drawing |
 | Esc | Release the mouse; press again to quit |
 
-*(Pause, help overlay, the door, sound and the title and ending screens come in Phase 2; see `docs/PROGRESS.md`. L fades the room light and is a temporary test key.)*
+Current progress is tracked in `docs/PROGRESS.md`.
 
 ## Project layout
 

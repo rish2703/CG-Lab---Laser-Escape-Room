@@ -18,6 +18,17 @@ void hudCrosshair(int width, int height, bool targeted);
 // Like hudText, but the line is centred horizontally on x.
 void hudTextCentered(float x, float y, const char* text, float scale, float r, float g, float b);
 
+// Width in pixels of one line of text at the given scale.
+float hudTextWidth(const char* text, float scale);
+
+// A dark semi-transparent rectangle with a thin light border (a panel behind text).
+void hudPanel(float x, float y, float width, float height, float alpha);
+
+// Small diagram of the law of reflection, centred at (cx, cy), `radius` pixels big:
+// a mirror surface, the dashed normal, the incoming ray and the reflected ray, both
+// drawn angleDeg away from the normal (that is the law: the two angles are equal).
+void hudReflectionDiagram(float cx, float cy, float radius, float angleDeg, float textScale);
+
 // Darkens the whole screen with a black layer (alpha 0 = nothing, 1 = black).
 void hudDim(int width, int height, float alpha);
 

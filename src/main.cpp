@@ -18,6 +18,7 @@
 #include "gfx/laser_render.h"
 #include "gfx/debug_draw.h"
 #include "ui/hud.h"
+#include "ui/screens.h"
 #include "audio/audio.h"
 #include "game/camera.h"
 #include "game/interaction.h"
@@ -39,6 +40,7 @@ struct AppState {
     bool  flashlightOn  = true;      // F toggles
     bool  showDebugText = false;     // F3
     bool  showDebugDraw = false;     // F4
+    bool  showHelp      = false;     // H
 
     int        targetMirror = -1;    // mirror under the crosshair this frame, or -1
     HoldRepeat holdQ, holdE;         // hold-to-repeat state for the rotate keys
@@ -72,6 +74,7 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     const GameState st = app.game.state();
 
     if (key == GLFW_KEY_ESCAPE) {
+        if (app.showHelp)             { app.showHelp = false; return; }   // Esc closes the help first
         if (st == GameState::Title)   glfwSetWindowShouldClose(window, GLFW_TRUE);
         else if (app.mouseCaptured)   releaseMouse(window, app);   // first Esc: free the mouse
         else                          glfwSetWindowShouldClose(window, GLFW_TRUE);   // second Esc: quit
@@ -80,6 +83,7 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
         app.flashlightOn = !app.flashlightOn;
         std::printf("flashlight %s\n", app.flashlightOn ? "on" : "off");
     }
+    if (key == GLFW_KEY_H)  app.showHelp = !app.showHelp;
     if (key == GLFW_KEY_F3) app.showDebugText = !app.showDebugText;
     if (key == GLFW_KEY_F4) app.showDebugDraw = !app.showDebugDraw;
 
@@ -99,7 +103,7 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
 
     // Q / E: one step on the key press itself (so even a very quick tap counts);
     // the main loop adds repeated steps while the key is held (see HoldRepeat).
-    if (app.mouseCaptured && app.targetMirror >= 0) {
+    if (app.mouseCaptured && app.targetMirror >= 0 && !app.showHelp) {
         if (key == GLFW_KEY_Q && turnMirror(app, app.targetMirror,  MIRROR_STEP_DEG)) app.holdQ.press();
         if (key == GLFW_KEY_E && turnMirror(app, app.targetMirror, -MIRROR_STEP_DEG)) app.holdE.press();
     }
@@ -129,18 +133,33 @@ static void cursorPosCallback(GLFWwindow* window, double x, double y) {
     }
     double dx = x - app.lastX, dy = y - app.lastY;
     app.lastX = x; app.lastY = y;               // always track, so there is no jump after a pause
-    if (app.game.interactive() && !app.game.paused())
-        app.camera.look(dx, dy);                // no looking around on the title screen or while paused
+    if (app.game.interactive() && !app.game.paused() && !app.showHelp)
+        app.camera.look(dx, dy);                // no looking around on the title screen, while paused or reading the help
 }
 
 static void errorCallback(int code, const char* description) {
     std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
 }
 
-// One status line for the bottom of the screen while playing.
+// One status line for the bottom of the screen while playing. While the puzzle is unsolved it
+// coaches the player according to what the beam is doing, so a first-time player is never stuck.
 static const char* statusText(const Game& game) {
     switch (game.state()) {
-        case GameState::Playing:     return game.level().hint.c_str();
+        case GameState::Playing: {
+            size_t bounces = game.hits().size();                  // how many mirrors are reflecting the beam
+            if (bounces == 0)
+                return game.level().hint.c_str();
+            if (bounces == 1)
+                return "One mirror is bouncing the beam. Use the other mirror to guide it to the green sensor.";
+            // Two or more mirrors are bouncing the beam: how near does it end to the sensor?
+            if (!game.beam().empty()) {
+                Vec3 end = game.beam().back().b, sensor = game.level().sensor.pos;
+                float dx = end.x - sensor.x, dz = end.z - sensor.z;
+                if (dx * dx + dz * dz < 2.5f * 2.5f)
+                    return "Close! Fine-tune the last mirror (Q / E) until the beam lands on the green sensor.";
+            }
+            return "Both mirrors are bouncing the beam. Keep turning them (Q / E) until it reaches the green sensor.";
+        }
         case GameState::Solved:      return "Sensor hit! Power is coming back...";
         case GameState::DoorOpening: return "The exit door is opening...";
         case GameState::DoorOpen:    return "The exit is open. Walk into the exit!";
@@ -224,7 +243,7 @@ int main() {
         const Level& level = game.level();
 
         // The player can act only while a level is being played, not paused, and the mouse is captured.
-        const bool active = game.interactive() && !game.paused() && app.mouseCaptured;
+        const bool active = game.interactive() && !game.paused() && !app.showHelp && app.mouseCaptured;
 
         // ---- Walking and collision
         if (active) {
@@ -332,43 +351,39 @@ int main() {
 
         hudBegin(w, h);
         const float cx = w * 0.5f;
-        const float sc = (w >= 1000) ? 2.0f : 1.5f;                // text scale
+        const float s  = uiScale(w, h);                              // text scale that fits this window
 
-        if (game.state() == GameState::Title) {
-            hudDim(w, h, 0.6f);
-            hudTextCentered(cx, h * 0.18f, "LASER ESCAPE ROOM", 5.0f, 1.0f, 0.35f, 0.3f);
-            hudTextCentered(cx, h * 0.18f + 60.0f, "An interactive optics trainer", sc, 0.8f, 0.9f, 1.0f);
-            hudParagraph(cx, h * 0.18f + 110.0f, w * 0.6f,
-                         "The lab's power has failed. Redirect the emergency laser to the sensor "
-                         "to restore power and unlock the exit.",
-                         sc, 0.9f, 0.9f, 0.9f, true);
-            hudTextCentered(cx, h * 0.62f, "Click or press ENTER to start", sc + 0.5f, 0.4f, 1.0f, 0.5f);
-            hudTextCentered(cx, h * 0.62f + 40.0f, "WASD move   Mouse look   Q / E turn a mirror   F flashlight   P pause   R reset",
-                            1.5f, 0.7f, 0.7f, 0.7f);
+        if (app.showHelp) {
+            drawHelpOverlay(w, h);                                   // H: controls and the law of reflection
+        } else if (game.state() == GameState::Title) {
+            drawTitleScreen(w, h);
         } else {
             if (game.interactive() && app.mouseCaptured && !game.paused()) {
                 hudCrosshair(w, h, app.targetMirror >= 0);
                 if (app.targetMirror >= 0) {
                     char hint[80];
                     std::snprintf(hint, sizeof(hint), "Q / E: turn mirror  (%.0f deg)", game.mirrors()[app.targetMirror].yawDeg);
-                    hudTextCentered(cx, h * 0.5f + 28.0f, hint, sc, 0.8f, 1.0f, 0.8f);
+                    hudTextCentered(cx, h * 0.5f + 28.0f, hint, s, 0.8f, 1.0f, 0.8f);
+
+                    // Physics readout: is the laser reflecting off the front of THIS mirror right now?
+                    const MirrorHit* hit = nullptr;
+                    for (const MirrorHit& mh : game.hits())
+                        if (mh.mirror == app.targetMirror) { hit = &mh; break; }
+                    drawPhysicsReadout(w, h, hit != nullptr, hit ? hit->incidenceDeg : 0.0f,
+                                       hit ? hit->reflectionDeg : 0.0f);
                 }
             }
             if (game.interactive()) {
-                // Status / hint line at the bottom of the screen.
-                hudParagraph(cx, h - 70.0f, w * 0.8f, statusText(game), sc, 1.0f, 1.0f, 0.75f, true);
+                // Coaching / status line at the bottom, level name and help reminder at the top left.
+                hudParagraph(cx, h - 24.0f - 40.0f * s, w * 0.8f, statusText(game), s, 1.0f, 1.0f, 0.75f, true);
+                if (!app.showDebugText) {
+                    char top[96];
+                    std::snprintf(top, sizeof(top), "Level %d: %s     H = help", game.levelIndex() + 1, game.level().name.c_str());
+                    hudText(10.0f, 10.0f, top, 0.9f * s, 0.8f, 0.8f, 0.8f);
+                }
             }
-            if (game.paused()) {
-                hudDim(w, h, 0.5f);
-                hudTextCentered(cx, h * 0.38f, "PAUSED", 5.0f, 1.0f, 1.0f, 1.0f);
-                hudTextCentered(cx, h * 0.38f + 70.0f, "P resume    R restart the level", sc, 0.8f, 0.8f, 0.8f);
-            }
-            if (game.state() == GameState::LevelComplete) {
-                hudDim(w, h, 0.45f);
-                hudTextCentered(cx, h * 0.30f, "Power restored.", 5.0f, 0.4f, 1.0f, 0.5f);
-                hudTextCentered(cx, h * 0.30f + 70.0f, "You escaped!", 5.0f, 0.4f, 1.0f, 0.5f);
-                hudTextCentered(cx, h * 0.30f + 170.0f, "Press ENTER to play again", sc + 0.5f, 1.0f, 1.0f, 1.0f);
-            }
+            if (game.paused())                              drawPauseScreen(w, h);
+            if (game.state() == GameState::LevelComplete)   drawEndingScreen(w, h);
         }
 
         if (app.showDebugText) {

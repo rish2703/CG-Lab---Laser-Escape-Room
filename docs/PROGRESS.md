@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 13 - Audio (done, waiting for the student to confirm by ear)
-**Next step:** 14 - HUD, title and ending screens, application layer
+**Current step:** 14 - HUD and UX, application layer (done, waiting for the student to confirm)
+**Next step:** 15 - Polish and testing
 
 ## Machine
 
@@ -75,6 +75,14 @@
 - Verified here: audio engine starts on the student's headphones, sounds are found even when the game is started from another folder, and the game runs when the assets are missing. NOT verified by ear (cannot hear): timing, loudness balance, loop smoothness; the student confirms.
 - `assets/sounds/.gitkeep` was removed (the folder now has real files). A stale copy remains in `build/Release/assets/sounds`; harmless.
 
+- `ui/screens.cpp` holds the full-screen overlays: `drawTitleScreen` (name, "An interactive optics trainer", story, 3-step how to play, start prompt), `drawPauseScreen`, `drawEndingScreen` (adds the real-world line: periscopes, laser alarms, solar mirror concentrators, optical communication), `drawHelpOverlay` (goal, controls, Law of reflection), `drawPhysicsReadout`. `uiScale(w, h)` picks a text scale 1..2 that fits the window. `main.cpp` now only decides which one to show.
+- H toggles the help (also on the title screen); Esc closes the help first; while help is open the player cannot walk, look, aim or turn mirrors (world keeps running). R and P still work.
+- Physics readout (CO4 application layer): shown while a mirror is under the crosshair. If the beam reflects off that mirror's front: a panel with a drawn diagram (mirror surface, dashed normal, incoming and reflected ray, two equal arcs) and "Angle of incidence = X deg / Angle of reflection = X deg" from `MirrorHit`. Otherwise: "No laser on this mirror yet. Turn it so the beam hits its front."
+- Coaching line at the bottom while unsolved: no mirror bounce = level hint; one bounce = "One mirror is bouncing the beam. Use the other mirror..."; two or more bounces with the beam ending within 2.5 m of the sensor = "Close! Fine-tune the last mirror..."; otherwise "Both mirrors are bouncing the beam. Keep turning them...". Top left: "Level 1: Backup line     H = help" (hidden while F3 text is on).
+- New HUD helpers in `ui/hud.cpp`: `hudTextWidth`, `hudPanel`, `hudReflectionDiagram` (uses GL line stipple for the dashed normal), `hudDim`, `hudParagraph`.
+- Verification method used this step: a TEMPORARY hook (since removed) made the game save its own framebuffer to a file, so every screen was checked as an image: title, help, pause, ending, readout with and without a beam hit, coaching line. All laid out correctly at 1280 x 720. Not checked at other window sizes except through `uiScale`.
+- Early in the step I tried screenshotting the window from the desktop; one capture accidentally contained another application on screen. Those images were deleted and the approach dropped in favour of the framebuffer method above.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -96,3 +104,4 @@
 - Step 11: game state machine, latched sensor, door slide and light fade, exit zone, ending, reset, pause, title screen; new `test_game` (5 test programs pass).
 - Step 12: start-up flashlight flicker, glow sparks at mirror hits and at the sensor, new `test_effects` and flicker tests in `test_game` (6 test programs pass).
 - Step 13: generated sound effects, miniaudio audio module, sounds hooked to mirror turns, solve, door, ending; hum and ambient loops; works without an audio device.
+- Step 14: help overlay, physics readout with diagram, adaptive coaching line, polished title, pause and ending screens (real-world uses), level name and help reminder; new `ui/screens.cpp`.

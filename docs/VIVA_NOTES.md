@@ -120,3 +120,13 @@ Short explanations per module, added after each step.
 - **Event driven:** sounds are triggered by game events (`solved`, `doorOpening`, a mirror step), not by polling the state, so each sound plays exactly once per event.
 - **Pool of voices:** each one-shot has 4 copies played round robin, so overlapping clicks do not cut each other off.
 - **Loops start only on a change:** calling `audioSetLaserHum` every frame is safe because it acts only when the requested state differs, so loops cannot stack.
+
+## Step 14 - HUD, screens and the application layer (src/ui/)
+
+- **2D overlay in a 3D program:** the HUD is drawn last with `glOrtho(0, w, h, 0, -1, 1)`, so coordinates are pixels and y grows downward. Lighting and the depth test are switched off, the 3D matrices are pushed and restored, so the overlay never disturbs the 3D state.
+- **Transparency:** the dimmed backgrounds use normal alpha blending `GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA` (new colour x alpha + old colour x (1 - alpha)), unlike the beam, which uses additive blending.
+- **The law of reflection, measured:** incidence angle = `acos(-d . n)` (angle between the reversed incoming beam and the normal), reflection angle = `acos(r . n)`. They come out equal because `r = d - 2(d . n)n` mirrors `d` about the surface. The game displays them live, so the physics is visible, not just implied.
+- **Why a reflection doubles an error:** turning the mirror by a changes the normal by a, so both the incidence and reflection angles change by a and the beam direction changes by 2a (the help screen says this too).
+- **Application (CO4):** an optics trainer for school students; periscopes, laser alarms, solar mirror concentrators and optical communication use the same law.
+- **Why the diagram uses a stipple pattern:** the dashed normal line is drawn with `glLineStipple`, an OpenGL 1.1 feature, so no newer functions are needed.
+- **Adaptive hints:** a small decision rule on what the beam is doing (number of bounces, distance of its end to the sensor), not a script, so it works for any mirror angles.

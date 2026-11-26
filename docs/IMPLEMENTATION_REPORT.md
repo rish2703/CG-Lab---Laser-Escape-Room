@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11, 12 and 13). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -411,7 +411,8 @@ One commit per step, in the student's wording (oldest first):
 | R | Reset the mirrors |
 | F3 / F4 | Debug text / debug drawing |
 | P | Pause (added in Step 11) |
-| Enter | Start / play again (added in Step 11) |
+| H | Help overlay (added in Step 14) |
+| Enter / click | Start / play again (added in Step 11) |
 | Esc | Release the mouse; press again to quit |
 
 ---
@@ -504,3 +505,43 @@ LevelComplete --Enter--> Playing (level 1)
 **Verification.** Machine-checked: the audio engine starts on the student's headphones, the sound files are found from another working folder, the game runs without the assets folder, and `check_sounds.py` passes. Judged by ear by the student: timing, loudness balance and how the loops sound.
 
 **Build notes.** On Linux and macOS, miniaudio needs the dynamic loader and threads, which `CMakeLists.txt` links (`Threads::Threads`, `${CMAKE_DL_LIBS}`, `m`) for non-Windows builds.
+
+### 16.4 Step 14: HUD, screens and the application layer
+
+**Why this step matters for the course:** the project is presented as an interactive optics trainer for school students (course outcome CO4, a real-world application). This step makes that purpose visible **inside the game**, not only in the slides: the player sees the law of reflection measured live, is told where it is used in the real world, and can read an explanation at any time.
+
+**New module:** `src/ui/screens.h/.cpp` draws the full-screen overlays with the HUD helpers; `main.cpp` only decides which one to show. `uiScale(width, height)` picks a text scale between 1 and 2 so the text blocks fit the window.
+
+| Screen | Content |
+|---|---|
+| Title | Game name, "An interactive optics trainer", the story line, a three-step "How to play", "Click or press ENTER to start", "Press H at any time for the controls and the law of reflection". The room is dimmed behind it. |
+| Help (H) | Goal, all controls, and **Law of reflection**: "the angle of incidence equals the angle of reflection, both measured from the normal. If you turn a mirror by 5 degrees, the reflected beam turns by 10 degrees. Only the shiny front side reflects." Esc or H closes it. |
+| Pause | "PAUSED" and the keys P, R, H |
+| Ending | "Power restored. You escaped!", the line "You sent the laser to the sensor using the law of reflection...", and "The same principle is used in periscopes, laser security alarms, solar mirror concentrators and optical communication." |
+
+**Physics readout (application layer).** While a mirror is under the crosshair a panel appears on the right. If the beam is reflecting off the front of that mirror it shows a **diagram** (mirror surface with hatching for the back, the dashed normal, the incoming ray, the reflected ray, and two equal arcs between the normal and each ray) and the numbers
+
+```
+Angle of incidence  = X deg      incidence  = acos(-d . n)
+Angle of reflection = X deg      reflection = acos( r . n)
+```
+
+taken from the `MirrorHit` that `traceLaser` records (Step 9). The two numbers are always equal, which is the law of reflection. If the beam does not reach that mirror's front, the panel says "No laser on this mirror yet. Turn it so the beam hits its front."
+
+**On-screen coaching** (so someone who has never seen the game can finish Level 1 from the hints alone). The line at the bottom follows what the beam is doing:
+
+| Beam situation | Message |
+|---|---|
+| no mirror reflects the beam | the level hint ("The pillar blocks the laser. Aim at a mirror and rotate it (Q / E)...") |
+| one mirror reflects it | "One mirror is bouncing the beam. Use the other mirror to guide it to the green sensor." |
+| two or more mirrors, beam ends within 2.5 m of the sensor | "Close! Fine-tune the last mirror (Q / E) until the beam lands on the green sensor." |
+| two or more mirrors, beam ends far from the sensor | "Both mirrors are bouncing the beam. Keep turning them (Q / E) until it reaches the green sensor." |
+| solved / door opening / door open | "Sensor hit! Power is coming back...", "The exit door is opening...", "The exit is open. Walk into the exit!" |
+
+The top-left corner shows "Level 1: Backup line     H = help". The crosshair turns green over a mirror and a hint shows its angle.
+
+**HUD helpers added** (`ui/hud.cpp`): `hudTextWidth`, `hudPanel` (translucent panel with a border), `hudReflectionDiagram` (lines, arrow heads, arcs, and a dashed normal using OpenGL 1.1 line stipple), `hudDim`, `hudParagraph` (word wrap, optionally centred).
+
+**Input rules:** H toggles the help on any screen; Esc closes the help before it does anything else; while the help is open the player cannot walk, look, aim or turn mirrors (the world keeps running, R and P still work).
+
+**How it was verified.** A temporary hook (removed before the commit) made the game write its own framebuffer to a file at a chosen time, so each screen could be inspected as an image: title, help, pause, ending, the readout with and without a beam hit (45 deg and 45 deg in the first case), and the coaching line. Everything was laid out correctly at 1280 x 720, and the first check led to one refinement: the "Close!" message used to appear whenever two mirrors reflected the beam, even when it was far from the sensor; it now depends on the distance from the beam's end to the sensor.
