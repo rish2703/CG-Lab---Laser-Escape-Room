@@ -1,16 +1,21 @@
-// main.cpp - Step 4: first-person camera and input.
-// Walk around a big test floor with WASD and look with the mouse.
+// main.cpp - Step 5: Level 1 room with collision.
+// Walk around the lab room with WASD and look with the mouse. You cannot leave
+// the room or walk through the pillar, alcove walls, closed door or mirror stands.
 // Esc releases the mouse; click captures it again; Esc again quits.
 // The window title shows your position and view angles (for checking).
-// (Room, lighting and the real game replace this test scene in later steps.)
+// (Proper lighting, props and the laser are added in the next steps.)
 
 #include "gfx/gl.h"
 #include "gfx/view.h"
 #include "gfx/draw.h"
+#include "gfx/props.h"
 #include "game/camera.h"
+#include "core/levels.h"
+#include "core/collision.h"
 #include <GLFW/glfw3.h>
 #include <cstdio>
 #include <cmath>
+#include <vector>
 
 // Everything the GLFW callbacks need to share with the main loop.
 struct AppState {
@@ -64,40 +69,19 @@ static void errorCallback(int code, const char* description) {
     std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
 }
 
-// Temporary test lighting (the real lights come in Step 6).
+// Temporary lighting (the real flashlight and room light come in Step 6):
+// one dim white lamp in the middle of the ceiling plus a little ambient light.
 static void setupTestLighting() {
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
     glEnable(GL_NORMALIZE);
     glEnable(GL_COLOR_MATERIAL);
     glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-    GLfloat ambient[4] = { 0.25f, 0.25f, 0.3f, 1.0f };
+    GLfloat ambient[4] = { 0.30f, 0.30f, 0.35f, 1.0f };
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
     GLfloat white[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     glLightfv(GL_LIGHT0, GL_DIFFUSE, white);
-}
-
-// A big floor with some landmarks so you can see yourself moving and turning.
-static void drawTestWorld() {
-    // Checkerboard floor, 20 x 20 m, in 1 m tiles.
-    for (int i = -10; i < 10; ++i) {
-        for (int j = -10; j < 10; ++j) {
-            if ((i + j) & 1) glColor3f(0.55f, 0.55f, 0.6f);
-            else             glColor3f(0.30f, 0.30f, 0.35f);
-            drawGridQuad({ (float)i, 0, (float)j }, { 0, 0, 1 }, { 1, 0, 0 }, 1, 1, { 0, 1, 0 });
-        }
-    }
-    // Landmarks. Red = north (-Z), green = east (+X), blue = south (+Z), yellow = west (-X).
-    glColor3f(0.9f, 0.2f, 0.2f); drawBox({ -0.5f, 0, -6.5f }, { 0.5f, 2.0f, -5.5f });
-    glColor3f(0.2f, 0.8f, 0.3f); drawBox({  5.5f, 0, -0.5f }, { 6.5f, 2.0f,  0.5f });
-    glColor3f(0.2f, 0.4f, 0.9f); drawBox({ -0.5f, 0,  5.5f }, { 0.5f, 2.0f,  6.5f });
-    glColor3f(0.9f, 0.8f, 0.2f); drawBox({ -6.5f, 0, -0.5f }, { -5.5f, 2.0f, 0.5f });
-    // A cylinder near the start so there is something close to walk around.
-    glPushMatrix();
-    glTranslatef(2.0f, 0.0f, -2.0f);
-    glColor3f(0.8f, 0.5f, 0.2f);
-    drawCylinder(0.4f, 1.2f, 32);
-    glPopMatrix();
+    glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, 0.08f);
 }
 
 int main() {
@@ -122,7 +106,15 @@ int main() {
     std::printf("GL_VERSION  : %s\n", (const char*)glGetString(GL_VERSION));
     std::fflush(stdout);
 
+    // Level 1: the mirrors are copied so we can rotate them later without touching the level data.
+    const Level& level = allLevels()[0];
+    std::vector<Mirror> mirrors = level.mirrors;
+    float doorOpenAmount = 0.0f;               // 0 = closed (the door logic arrives in Step 11)
+    const float PLAYER_RADIUS = 0.3f;
+
     AppState app;
+    app.camera.pos = level.spawnPos;
+    app.camera.yaw = radians(level.spawnYawDeg);
     glfwSetWindowUserPointer(window, &app);
     glfwSetKeyCallback(window, keyCallback);
     glfwSetMouseButtonCallback(window, mouseButtonCallback);
@@ -156,6 +148,13 @@ int main() {
             if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) side += 1;
             if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) side -= 1;
             app.camera.walk(fwd, side, dt);
+
+            // Collision: the player is a circle on the floor (XZ plane). Push it out of
+            // walls, pillar, door and mirror stands; this makes you slide along them.
+            Vec2 p = toXZ(app.camera.pos);
+            resolvePlayer(p, PLAYER_RADIUS, playerBlockers(level, mirrors, doorOpenAmount), level.room.bounds);
+            app.camera.pos.x = p.x;
+            app.camera.pos.z = p.y;            // Vec2.y holds world Z
         }
 
         // Show position and angles in the title bar 4 times per second.
@@ -189,11 +188,15 @@ int main() {
         Vec3 eye = app.camera.pos;
         applyLookAt(eye, eye + app.camera.forward(), { 0.0f, 1.0f, 0.0f });
 
-        // Light direction is set after the view matrix so it stays fixed in the world.
-        GLfloat lightDir[4] = { 0.4f, 1.0f, 0.6f, 0.0f };
-        glLightfv(GL_LIGHT0, GL_POSITION, lightDir);
+        // Light position is set after the view matrix so it stays fixed in the world
+        // (w = 1: a lamp at a point, not a direction).
+        GLfloat lampPos[4] = { 0.0f, 2.8f, 0.0f, 1.0f };
+        glLightfv(GL_LIGHT0, GL_POSITION, lampPos);
 
-        drawTestWorld();
+        drawRoomShell(level.room);
+        drawObstacles(level);
+        drawDoor(level.door, doorOpenAmount);
+        for (const Mirror& m : mirrors) drawMirrorPlaceholder(m);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

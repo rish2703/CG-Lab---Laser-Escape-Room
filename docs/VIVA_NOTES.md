@@ -38,3 +38,15 @@ Short explanations per module, added after each step.
 - **Mouse look:** the cursor is disabled (hidden + locked) and each cursor-position event gives movement since the last one. `yaw += dx · sens`, `pitch −= dy · sens` (screen y grows downward). The first event after capturing is ignored so the view does not jump.
 - **Event-driven vs polling (Unit II):** one-shot actions (Esc, click) use callbacks; movement keys are polled every frame with `glfwGetKey` for smooth motion.
 - **Delta time:** movement = speed × dt so speed is the same at any frame rate. dt is clamped to 0.05 s so a lag spike cannot throw the player through a wall (matters from Step 5).
+
+## Step 5 - Room and collision (src/core/collision.cpp, src/gfx/props.cpp)
+
+- **Room = 6 grid surfaces.** Each wall, the floor and the ceiling are built with `drawGridQuad` in 0.5 m cells, with the normal pointing **into** the room. Lighting is per vertex, so big flat quads would show no flashlight spot (Step 6).
+- **Player = circle (radius 0.3) in the XZ plane;** every obstacle is a 2D box. This is collision detection with a simple bounding volume (Unit V).
+- **Circle vs box:** find the point of the box closest to the circle centre (clamp the centre into the box). If it is nearer than r, push the centre away from that point along the line joining them, so the distance becomes exactly r. That push direction is the contact normal, which gives **wall sliding for free**: only the component into the wall is removed.
+- **Centre inside the box:** leave through the face with the smallest penetration.
+- **Room limits:** clamp x and z to `[min + r, max − r]`.
+- **Why a few passes:** pushing out of one box can push into another (corners), so we repeat up to 3 times.
+- **Why dt is clamped:** with a huge step the player could jump past a thin wall before the check runs (tunnelling).
+- **Door:** it blocks only while `openAmount <= 0.9`, then the player can walk into the alcove (Step 11).
+- **Application link (CO4):** the same trace records `incidenceDeg` and `reflectionDeg` per mirror hit, which the HUD will show as the law of reflection.

@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 4 - First-person camera and input (done, waiting for the student to confirm)
-**Next step:** 5 - Room and collision
+**Current step:** 5 - Room and collision (done, waiting for the student to confirm)
+**Next step:** 6 - Lighting
 
 ## Machine
 
@@ -31,6 +31,12 @@
 - Step 4 `main.cpp` is still a test world (20 m checkerboard + coloured landmark boxes); the window title shows pos/yaw/pitch. No collision yet (Step 5).
 - Commit messages: short plain lowercase one-liners, no co-author trailer (student's choice).
 
+- PLAN.md was updated by the student (2026-11-26): the project is framed as an **interactive optics trainer for school students** (course outcome CO4, real-world application). Step 14 gets an "application layer": physics readout (incidence = reflection angle), title/ending lines about real-world uses, "Law of reflection" in the H help. Use the same wording in PPT, report and poster.
+- Because of that, `traceLaser` has an optional last parameter `std::vector<MirrorHit>* hits` (mirror index, point, incoming dir, normal, incidenceDeg, reflectionDeg). Existing calls are unchanged. Test 9 covers it.
+- Player collision: `resolveCircleBox` / `resolvePlayer` in `core/collision.cpp` (radius 0.3, 3 passes, then clamp to room). `playerBlockers(level, mirrors, doorOpenAmount)` = obstacles + door while openAmount <= 0.9 + a 0.8 x 0.8 m box per mirror.
+- `gfx/props.cpp`: `drawRoomShell` (0.5 m cells), `drawObstacles`, `drawDoor` (slides up by openAmount), `drawMirrorPlaceholder` (replaced in Step 7).
+- Step 5 lighting is a temporary dim ceiling lamp + ambient; Step 6 replaces it.
+
 ## Known issues
 
 - None yet.
@@ -42,3 +48,4 @@
 - Step 2: `vec.h`, `types.h`, `collision.cpp` (ray helpers), `laser.cpp` (`traceLaser`), `levels.cpp` (Level 1), `tests/test_laser.cpp` - all 8 tests pass in Release. Confirmed by the student.
 - Step 3: `gfx/view.cpp` (own perspective via glFrustum, own lookAt via glMultMatrixf), `gfx/draw.cpp` (grid quad, box, cylinder, disc with normals), orbiting lit test scene.
 - Step 4: first-person camera, mouse look, WASD, camera tests (2/2 test programs pass).
+- Step 5: Level 1 room (floor, ceiling, walls, pillar, alcove, door), player collision with sliding, 3 test programs pass. Also prepared `MirrorHit` info in `traceLaser` for the Step 14 physics readout.

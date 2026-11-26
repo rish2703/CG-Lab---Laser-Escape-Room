@@ -22,3 +22,6 @@ Raw material for the project report and presentations.
 - [ ] Step 3: test scene with lit cube, cylinder and disc (shows own perspective/lookAt + depth buffer)
 - [ ] Step 4: first-person view of the test world (shows camera, mouse look)
 - Tests: Step 4 adds `test_camera` (convention checks: yaw 0 = north, yaw 90 = east, pitch clamp, diagonal speed). `ctest` now runs 2 test programs, both pass.
+- [ ] Step 5: Level 1 room from the spawn point, and from the alcove side (room, pillar, door, mirror stand placeholders)
+- Tests: Step 5 adds `test_collision` (push-out, corner, slide, room limits, pillar, closed door, open door, mirror stand) and test 9 in `test_laser` (incidence = reflection). `ctest` runs 3 test programs, all pass.
+- Application framing (CO4): interactive optics trainer for school students; problem: optics feels abstract; solution: hands-on 3D reflection puzzle. Use identical wording in report, PPT and poster.

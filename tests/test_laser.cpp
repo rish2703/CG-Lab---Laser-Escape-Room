@@ -151,6 +151,36 @@ static void test8_levelsSolvable() {
     }
 }
 
+// 9. Hit info for the physics readout: incidence angle = reflection angle.
+//    yaw -45: n = (-0.7071, 0.7071), beam +X -> incidence 45 degrees.
+//    yaw -30: n = (-0.5, 0.866),     beam +X -> -d.n = 0.5 -> incidence 60 degrees.
+static void test9_hitInfo() {
+    Emitter e{ { -4, 1.2f, 0 }, { 1, 0, 0 } };
+    Sensor s = farSensor();
+
+    std::vector<MirrorHit> hits;
+    traceLaser(e, { mirrorAt(0, 0, -45) }, {}, testRoom(), s, 8, &hits);
+    CHECK(hits.size() == 1);
+    if (hits.size() == 1) {
+        CHECK(hits[0].mirror == 0);
+        CHECK(near(hits[0].incidenceDeg, 45.0f, 0.01f));
+        CHECK(near(hits[0].reflectionDeg, 45.0f, 0.01f));
+        CHECK(nearV(hits[0].point, { 0, 1.2f, 0 }));
+    }
+
+    hits.clear();
+    traceLaser(e, { mirrorAt(0, 0, -30) }, {}, testRoom(), s, 8, &hits);
+    CHECK(hits.size() == 1);
+    if (hits.size() == 1) {
+        CHECK(near(hits[0].incidenceDeg, 60.0f, 0.01f));
+        CHECK(near(hits[0].reflectionDeg, 60.0f, 0.01f));
+    }
+
+    hits.clear();                                    // back of a mirror: no reflection, no hit record
+    traceLaser(e, { mirrorAt(0, 0, 90) }, {}, testRoom(), s, 8, &hits);
+    CHECK(hits.empty());
+}
+
 // ---------------------------------------------------------------------------
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -167,6 +197,7 @@ int main() {
     run("6 two-mirror chain",                 test6_twoMirrorChain);
     run("7 bounce cap stops infinite loop",   test7_bounceCap);
     run("8 every level solvable, not pre-solved", test8_levelsSolvable);
+    run("9 hit info: incidence = reflection angle", test9_hitInfo);
     std::printf(g_failures == 0 ? "\nALL TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -26,6 +26,11 @@ struct Level {
 // All levels, in play order.
 const std::vector<Level>& allLevels();
 
+// Boxes the PLAYER cannot walk through: obstacles, each mirror with its stand
+// (a 0.8 x 0.8 m box around its centre), and the door panel until it is
+// almost fully open (openAmount > 0.9).
+std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& mirrors, float doorOpenAmount);
+
 // Boxes that block the laser right now: the level's obstacles, plus the door
 // panel while the door is still closed.
 std::vector<Box> laserBlockers(const Level& level, bool doorClosed);

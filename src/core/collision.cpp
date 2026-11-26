@@ -51,6 +51,43 @@ bool raySlab2D(Vec2 P, Vec2 d, Vec2 bmin, Vec2 bmax, float& tEnter, float& tExit
     return true;
 }
 
+// Circle vs box. The point of the box closest to the circle centre is the
+// centre clamped into the box. If that point is closer than r, they overlap;
+// the circle is pushed away from it along the line joining them (the contact normal).
+bool resolveCircleBox(Vec2& c, float r, Vec2 bmin, Vec2 bmax) {
+    Vec2 q = { clampf(c.x, bmin.x, bmax.x), clampf(c.y, bmin.y, bmax.y) };   // closest point on the box
+    Vec2 diff = c - q;
+    float d2 = dot(diff, diff);
+    if (d2 >= r * r) return false;                  // not touching
+
+    if (d2 > 1e-8f) {
+        c = q + diff * (r / std::sqrt(d2));         // centre outside the box: push out along the normal
+    } else {
+        // Centre is INSIDE the box (should be rare). Leave through the nearest face:
+        // the axis with the smallest penetration, plus the radius.
+        float left  = c.x - bmin.x, right = bmax.x - c.x;
+        float down  = c.y - bmin.y, up    = bmax.y - c.y;
+        float m = std::min(std::min(left, right), std::min(down, up));
+        if      (m == left)  c.x = bmin.x - r;
+        else if (m == right) c.x = bmax.x + r;
+        else if (m == down)  c.y = bmin.y - r;
+        else                 c.y = bmax.y + r;
+    }
+    return true;
+}
+
+void resolvePlayer(Vec2& c, float r, const std::vector<Box>& blockers, const Box& roomBounds) {
+    for (int pass = 0; pass < 3; ++pass) {
+        bool any = false;
+        for (const Box& b : blockers)
+            any |= resolveCircleBox(c, r, toXZ(b.min), toXZ(b.max));
+        // Stay inside the room: the centre must be at least r away from every wall.
+        c.x = clampf(c.x, roomBounds.min.x + r, roomBounds.max.x - r);
+        c.y = clampf(c.y, roomBounds.min.z + r, roomBounds.max.z - r);
+        if (!any) break;                            // nothing was pushed: done
+    }
+}
+
 // Circle: |P + t d - C|^2 = r^2. With m = P - C and |d| = 1 this becomes
 // t^2 + 2 (m.d) t + (m.m - r^2) = 0, i.e. t = -b +- sqrt(b^2 - c).
 bool rayCircle(Vec2 P, Vec2 d, Vec2 C, float r, float& t) {

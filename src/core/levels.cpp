@@ -47,6 +47,17 @@ const std::vector<Level>& allLevels() {
     return levels;
 }
 
+std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& mirrors, float doorOpenAmount) {
+    std::vector<Box> boxes = level.obstacles;
+    if (doorOpenAmount <= 0.9f) boxes.push_back(level.door.closedBox);
+    for (const Mirror& m : mirrors) {
+        // The mirror turns, but its stand is a fixed 0.8 x 0.8 m footprint.
+        boxes.push_back({ { m.pos.x - 0.4f, 0.0f, m.pos.z - 0.4f },
+                          { m.pos.x + 0.4f, 3.0f, m.pos.z + 0.4f } });
+    }
+    return boxes;
+}
+
 std::vector<Box> laserBlockers(const Level& level, bool doorClosed) {
     std::vector<Box> boxes = level.obstacles;
     if (doorClosed) boxes.push_back(level.door.closedBox);

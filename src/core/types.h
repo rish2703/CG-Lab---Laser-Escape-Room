@@ -50,6 +50,17 @@ struct LaserSegment {
     Vec3 a, b;
 };
 
+// Recorded by traceLaser every time the beam reflects off a mirror front.
+// Used by the physics readout (law of reflection) on the HUD.
+struct MirrorHit {
+    int   mirror = -1;        // index into the mirrors vector
+    Vec3  point;              // where the beam touched the mirror
+    Vec3  incoming;           // unit beam direction before reflection
+    Vec3  normal;             // unit mirror normal (front face)
+    float incidenceDeg = 0;   // angle between the incoming beam and the normal: acos(-d.n)
+    float reflectionDeg = 0;  // angle between the outgoing beam and the normal: acos(r.n)
+};
+
 // Mirror helpers that follow the convention above (yaw in degrees).
 inline Vec2 mirrorNormalXZ(float yawDeg)  { float th = radians(yawDeg); return {  std::sin(th), std::cos(th) }; }
 inline Vec2 mirrorTangentXZ(float yawDeg) { float th = radians(yawDeg); return {  std::cos(th), -std::sin(th) }; }

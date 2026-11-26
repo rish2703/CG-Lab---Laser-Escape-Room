@@ -17,7 +17,8 @@ std::vector<LaserSegment> traceLaser(const Emitter& emitter,
                                      const std::vector<Box>& obstacles,
                                      const Room& room,
                                      Sensor& sensor,
-                                     int maxBounces) {
+                                     int maxBounces,
+                                     std::vector<MirrorHit>* hits) {
     std::vector<LaserSegment> segments;
     sensor.hit = false;                          // always start "not hit"
 
@@ -78,8 +79,20 @@ std::vector<LaserSegment> traceLaser(const Emitter& emitter,
             Vec2 n = mirrorNormalXZ(mirrors[hitMirror].yawDeg);   // unit length
             if (dot(d, n) < 0.0f) {
                 // Front face: reflect.  r = d - 2 (d.n) n
+                Vec2 incoming = d;
                 d = normalize(d - n * (2.0f * dot(d, n)));         // normalize only removes rounding drift
                 P = hitPoint;
+                if (hits) {
+                    // Angles are measured from the normal (law of reflection: they are equal).
+                    MirrorHit h;
+                    h.mirror        = hitMirror;
+                    h.point         = fromXZ(hitPoint, beamY);
+                    h.incoming      = fromXZ(incoming, 0.0f);
+                    h.normal        = fromXZ(n, 0.0f);
+                    h.incidenceDeg  = degrees(std::acos(clampf(-dot(incoming, n), -1.0f, 1.0f)));
+                    h.reflectionDeg = degrees(std::acos(clampf(dot(d, n), -1.0f, 1.0f)));
+                    hits->push_back(h);
+                }
                 ignore = hitMirror;
                 continue;
             }
