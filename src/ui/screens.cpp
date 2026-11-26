@@ -60,10 +60,9 @@ void drawTitleScreen(int w, int h, int hover) {
     y += 14.0f * s;
 
     // Two level buttons side by side.
-    s_buttonW = 250.0f * s; s_buttonH = 50.0f * s; s_buttonGap = 30.0f * s; s_buttonTop = y;
+    s_buttonW = 250.0f * s; s_buttonH = 44.0f * s; s_buttonGap = 30.0f * s; s_buttonTop = y;
     s_titleW = w; s_titleH = h;
-    const char* titles[2] = { "1   LEVEL 1", "2   LEVEL 2" };
-    const char* names[2]  = { "Backup line", "Recalibration" };
+    const char* titles[2] = { "LEVEL 1", "LEVEL 2" };
     for (int i = 0; i < 2; ++i) {
         float x, by, bw, bh;
         buttonRect(i, cx, x, by, bw, bh);
@@ -71,8 +70,8 @@ void drawTitleScreen(int w, int h, int hover) {
         hudPanel(x, by, bw, bh, on ? 0.9f : 0.55f);
         if (on) hudPanel(x + 1.0f, by + 1.0f, bw - 2.0f, bh - 2.0f, 0.0f);          // double border = highlighted
         float tr = on ? 1.0f : 0.4f, tg = on ? 0.95f : 1.0f, tb = on ? 0.4f : 0.5f;
-        hudTextCentered(x + bw * 0.5f, by + 7.0f * s, titles[i], 1.3f * s, tr, tg, tb);
-        hudTextCentered(x + bw * 0.5f, by + 7.0f * s + lineH(1.3f * s), names[i], 0.95f * s, 0.8f, 0.85f, 0.9f);
+        const float ts = 1.4f * s;
+        hudTextCentered(x + bw * 0.5f, by + (bh - 8.0f * ts) * 0.5f, titles[i], ts, tr, tg, tb);   // centred in the button
     }
     y += s_buttonH + 10.0f * s;
     hudTextCentered(cx, y, "Click a level or press 1 / 2 (ENTER = Level 1). Level 1 leads on into Level 2.", s, 0.9f, 0.9f, 0.9f);

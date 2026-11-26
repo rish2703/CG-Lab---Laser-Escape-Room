@@ -643,7 +643,7 @@ The overlap tests are two small pure functions in `core/collision.cpp`: circle a
 
 **Play order.** Title screen (level select) -> Level 1 -> Level 2 -> ending -> back to the title screen. Level 2 is now the second entry of `allLevels()`.
 
-**Level select (extra request, not in LEVEL2_PLAN.md).** The title screen shows two buttons, "1 LEVEL 1, Backup line" and "2 LEVEL 2, Recalibration". Click one or press 1 / 2 (Enter or Space starts Level 1). Level 1 still leads on into Level 2; Level 2 can also be played directly. The ending returns to the title screen so a level can be chosen again. `Game::startGame(index)` clamps the index; `Game::returnToTitle()` shows Level 1 as the backdrop. The click test needs the button rectangles in framebuffer pixels while the cursor is in window coordinates, so the cursor is scaled by `framebuffer size / window size`.
+**Level select (extra request, not in LEVEL2_PLAN.md).** The title screen shows two plain buttons, "LEVEL 1" and "LEVEL 2". Click one or press 1 / 2 (Enter or Space starts Level 1). Level 1 still leads on into Level 2; Level 2 can also be played directly. The ending returns to the title screen so a level can be chosen again. `Game::startGame(index)` clamps the index; `Game::returnToTitle()` shows Level 1 as the backdrop. The click test needs the button rectangles in framebuffer pixels while the cursor is in window coordinates, so the cursor is scaled by `framebuffer size / window size`.
 
 **Case flow** (`game/game.cpp`). Level 2 is played as three cases in one room. Each case is a small state machine:
 
