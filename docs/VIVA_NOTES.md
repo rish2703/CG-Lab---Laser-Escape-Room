@@ -137,3 +137,13 @@ Short explanations per module, added after each step.
 - **What it found:** in Level 1 mirror A alone at -160 degrees reaches the sensor (the beam passes south of the pillar), so 72 of the 73 solutions skip mirror B.
 - **Why the pillar does not stop it:** the pillar only blocks the straight line along z = 3; a diagonal beam passes beside it.
 - **How it is handled:** Level 1 is marked as accepted (`requireAllMirrors = false`); new levels must pass the audit automatically.
+
+## Level 2, step L2-1 - Beam splitter and the ray stack (src/core/laser.cpp)
+
+- **Why a stack:** a splitter makes two beams from one, so there are two rays to follow. We keep a stack of rays still to trace, pop one, trace it to its nearest hit and push the new rays it creates. This is a depth-first walk over a tree of beam pieces.
+- **Splitter maths:** it works from both sides, so we use the normal that faces the incoming beam, `n' = n` if `d . n < 0` else `-n`. The reflected branch is `r = d - 2(d . n')n'`, the transmitted branch simply continues with `d`. Each branch has half the intensity (energy is shared; partial reflection).
+- **Why two caps:** the bounce cap (depth) stops reflection loops; the segment cap (32) stops the exponential growth of branches. Two facing splitters would otherwise create more and more beams.
+- **Several sensors:** each ray that reaches a sensor sets that sensor's flag, so both branches can light two nodes together.
+- **Searching a puzzle exhaustively:** each mirror has 72 angles x 21 rail positions = 1,512 poses. The two branches are independent, so we search each mirror alone (about 3,000 traces) and combine only the successful poses, instead of 1,512^2 = 2.3 million combinations.
+- **"An unused mirror can never help the beam":** a mirror that no ray hits has no effect, and a mirror that is hit only changes the beam. So if no single mirror can light both nodes, no pose of the other mirror can create a shortcut either.
+- **Rails:** the position is a linear interpolation `P = A + (B - A) x step / steps` along the rail; the step is clamped to 0 .. 20.

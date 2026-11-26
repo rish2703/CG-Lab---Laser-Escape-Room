@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 and L2-1 in sections 16 and 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -557,3 +557,58 @@ The top-left corner shows "Level 1: Backup line     H = help". The crosshair tur
 **Guard for future levels.** `Level::requireAllMirrors` defaults to true. Test 12 (`test_shortcut_audit` in `tests/test_laser.cpp`) enumerates every 5 degree combination for levels with up to three mirrors, counts the combinations that reach the sensor, and counts those whose beam bounces off fewer distinct mirrors than the level has. It prints the numbers and fails if a level that forbids shortcuts has any. It was checked in both directions: with Level 1 marked as accepted the suite passes, and with the flag temporarily set to true the test fails with exit code 1. For levels with four or more mirrors the audit is skipped (72^4 is about 27 million traces), so a smarter search would be needed before relying on it there.
 
 **Design lesson for new levels:** a pillar between the emitter and the sensor does not force the beam through a chain of mirrors; the obstacles must cover every direct diagonal as well. The audit finds such holes automatically.
+
+---
+
+## 17. Level 2 "Recalibration" implementation log
+
+Level 2 extends the game with a beam splitter, sliding mirrors, a turret that swings between three cases, and a terminal question (specification: `LEVEL2_PLAN.md`). It is built in steps L2-1 to L2-5 before the final polish.
+
+### 17.1 Step L2-1: beam splitter trace, several sensors and the solver
+
+**Why `traceLaser` changed.** A beam splitter (a half-silvered mirror) turns one beam into two, so the single loop of Level 1 no longer works: after a split there are two rays to follow. The trace now keeps a **stack of rays still to trace**.
+
+```
+push the emitter ray (intensity 1, depth 0, starts 0.5 m in front of the turret)
+while the stack is not empty and fewer than 32 segments exist:
+    pop a ray; find the nearest hit: mirrors and splitters, obstacles, room walls, ALL sensors
+    save a segment with the ray's intensity
+    sensor k:   sensors[k].hit = true            (this ray ends)
+    mirror:     reflect on the front face (same intensity, depth + 1), absorb on the back
+    splitter:   n' = the normal facing the incoming beam (so BOTH sides work)
+                push the reflected ray  r = d - 2(d.n')n'   at half intensity
+                push the transmitted ray d                  at half intensity
+    wall / obstacle: the ray ends
+    a ray never continues past maxBounces (8) reflections or splits
+```
+
+- **Intensity** halves at every split (1, 0.5, 0.25, ...). The renderer makes weaker beams dimmer (alpha scaled by the intensity, with the core never below 35 %).
+- **Caps:** the bounce cap (8) still gives a chain of maxBounces + 1 segments, as in Level 1. A new segment cap (`MAX_BEAM_SEGMENTS` = 32) stops a setup that keeps splitting, for example two facing splitters (a test confirms that with the bounce cap switched off the trace stops at exactly 32).
+- **Several sensors:** `sensors` is a vector; each hit flag is reset at the start of every call and set when any ray reaches that sensor, so the two branches can light two nodes at once. The game counts the level as solved when **every** sensor is lit.
+- **Hit info for the readout:** a splitter records a `MirrorHit` too (flagged `splitter`, incidence = reflection, normal facing the incoming beam).
+- **Level 1 is unchanged:** all Level 1 tests pass without being rewritten, because the old one-sensor signature is kept as an overload.
+
+**Data added** (`core/types.h`, `core/levels.h/.cpp`):
+- `Mirror`: `kind` (Mirror or Splitter), and rail data `railA`, `railB`, `slideSteps` (20), `slideStep`; `setSlideStep` clamps the step and derives the position by interpolation.
+- `Emitter::muzzle` (how far in front of the turret centre the beam starts) and `beamDirFromYawDeg(a) = (cos a, 0, sin a)`.
+- `LevelCase` (turret aim, start poses, solution poses per mirror) and `Level::cases`; helpers `caseEmitter`, `caseMirrors`, `caseCount`. Level 2 is stored in `level2()` and is deliberately **not** in the play order yet, so finishing Level 1 still leads to the ending until the case flow exists.
+
+**Level 2 layout** (LEVEL2_PLAN.md section 2): turret at (-3.2, 1.2, 0), splitter at (-1, 1.2, 0) yaw 45 deg and 1.6 m wide, M1 on a rail along z at x = 1.5, M2 on a rail along x at z = -3, Node A at (1.5, 1.2, -4.9) on the north wall, Node B at (-4.9, 1.2, -3) on the west wall, both with radius 0.45. Turret aims 0, +10 and -10 degrees. For case 1 the geometry works out by hand: the beam hits the back of the splitter at 45 degrees, the transmitted branch continues to M1 (yaw -135 turns +X into -Z, towards Node A) and the reflected branch turns to -Z towards M2 (yaw -45 turns -Z into -X, towards Node B).
+
+**The solver test** (`tests/test_level2.cpp`, runs in about 0.1 s). For each case it checks that the case does not start solved and that the designed solution lights both nodes, then searches **all** poses: 72 yaws x 21 rail positions = 1,512 per mirror, independently for each branch (M1 with the splitter against Node A, M2 with the splitter against Node B), and runs the combined trace on every pair of found poses to confirm that both nodes light together.
+
+| Case | M1 poses that light Node A | M2 poses that light Node B | Combined pairs that light both |
+|---|---|---|---|
+| 1 (aim 0) | 9 | 9 | 81 |
+| 2 (aim +10) | 8 | 18 | 144 |
+| 3 (aim -10) | 11 | 5 | 55 |
+
+So every case is solvable with a real margin (several yaws and rail positions work). The unit tests of the splitter (A1 to A9) cover: splitting from the back and from the front, hit info, intensities 1 / 0.5 / 0.25, two sensors lit together and reset on every call, a node lit by the dimmer branch, the segment cap, rail position and clamping, the muzzle offset, the turret direction helper, and the Level 1 and Level 2 data helpers.
+
+**Shortcut audit for Level 2** (the rule the student set after finding that Level 1 can be solved with one mirror: every mirror must be needed).
+- The splitter alone lights nothing, and **no single mirror lights both nodes** (0 poses for M1 and for M2, in all three cases). An unused mirror can never help the beam, only block it, so this covers every pose of the other mirror.
+- With both mirrors present, every combination of a 28,224-combination coarse grid that lights both nodes uses both mirrors.
+- **Information, not a failure:** a mirror can sometimes reach the *other* node (M2 alone can reach Node A in 5, 6 and 4 poses; M1 alone can reach Node B in 0, 10 and 10 poses). Both mirrors are still needed, but a case can therefore also be solved with the two mirrors "swapped". Whether to accept that or forbid it (for example with an obstacle or a limited acceptance angle of the sensors) is a design decision for the student.
+- A first version of the audit demanded that each node can only be lit by its own mirror; it failed in every case and was replaced because it confused cross-lighting with the real shortcut (skipping a mirror).
+
+**Rendering changes** (`gfx/laser_render.cpp`): the drawn beam handles any number of sensors, runs on to the face of every lit sensor, draws green sparks at each, dims weaker branches, and shows a larger cool-white glow where the beam meets a splitter. A framebuffer capture of a solved Level 1 confirmed the picture is unchanged for Level 1.

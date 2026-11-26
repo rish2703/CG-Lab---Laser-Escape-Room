@@ -53,17 +53,27 @@ static void glowSpot(Vec3 c, float radius, Vec3 eye, float r, float g, float b, 
 void drawLaser(const Emitter& emitter,
                const std::vector<LaserSegment>& traced,
                const std::vector<MirrorHit>& hits,
-               bool sensorHit, Vec3 sensorPos, Vec3 eye, float time) {
+               const std::vector<Sensor>& sensors, Vec3 eye, float time) {
     if (traced.empty()) return;
 
-    // The trace ends at the edge of the sensor's hit circle. For drawing, let the beam
-    // run on to the sensor face (the closest point on the beam line to the sensor centre).
+    // The trace stops at the edge of a sensor's hit circle, in front of the sensor. For drawing,
+    // let a beam that ends on a lit sensor run on to the sensor face (the closest point on the
+    // beam line to the sensor centre). endSensor[i] = the sensor segment i ends at, or -1.
     std::vector<LaserSegment> segments = traced;
-    if (sensorHit) {
-        LaserSegment& last = segments.back();
-        Vec3 dir = normalize(last.b - last.a);
-        float reach = dot(sensorPos - last.a, dir);
-        if (reach > length(last.b - last.a)) last.b = last.a + dir * reach;
+    std::vector<int> endSensor(segments.size(), -1);
+    for (size_t i = 0; i < segments.size(); ++i) {
+        LaserSegment& s = segments[i];
+        for (int k = 0; k < (int)sensors.size(); ++k) {
+            if (!sensors[k].hit) continue;
+            float distToCentre = length(toXZ(s.b) - toXZ(sensors[k].pos));
+            if (std::fabs(distToCentre - sensors[k].radius) < 0.02f) {          // ends on this sensor's circle
+                Vec3 dir = normalize(s.b - s.a);
+                float reach = dot(sensors[k].pos - s.a, dir);
+                if (reach > length(s.b - s.a)) s.b = s.a + dir * reach;
+                endSensor[i] = k;
+                break;
+            }
+        }
     }
 
     // Save the state we change. The depth TEST stays on, so walls and the pillar hide
@@ -76,26 +86,38 @@ void drawLaser(const Emitter& emitter,
 
     float pulse = 0.85f + 0.15f * std::sin(time * 8.0f);     // gentle flicker
 
+    // Two passes per segment. A weaker beam (after a split) is dimmer: its intensity scales the alpha.
     // Pass 1: wide, faint glow around the beam.
-    glColor4f(1.0f, 0.15f, 0.15f, 0.25f * pulse);
-    for (const LaserSegment& s : segments) beamQuad(s.a, s.b, eye, 0.06f);
-
-    // Pass 2: thin, bright core.
-    glColor4f(1.0f, 0.25f, 0.25f, pulse);
-    for (const LaserSegment& s : segments) beamQuad(s.a, s.b, eye, 0.012f);
+    for (const LaserSegment& s : segments) {
+        glColor4f(1.0f, 0.15f, 0.15f, 0.25f * pulse * s.intensity);
+        beamQuad(s.a, s.b, eye, 0.06f);
+    }
+    // Pass 2: thin, bright core (never fully invisible: 0.35 + 0.65 * intensity).
+    for (const LaserSegment& s : segments) {
+        glColor4f(1.0f, 0.25f, 0.25f, pulse * (0.35f + 0.65f * s.intensity));
+        beamQuad(s.a, s.b, eye, 0.012f);
+    }
 
     // Glow at the emitter lens (the lens sits 0.1 m in front of the emitter position).
     Vec3 lens = emitter.pos + emitter.dir * 0.11f;
     glowSpot(lens, 0.16f, eye, 1.0f, 0.3f, 0.25f, 0.8f * pulse);
 
-    // Glow where the beam touches each mirror.
-    for (const MirrorHit& h : hits)
-        glowSpot(h.point, 0.22f, eye, 1.0f, 0.55f, 0.45f, 0.9f * pulse);
+    // Glow where the beam touches a mirror (warm) or a beam splitter (bigger, cool white).
+    for (const MirrorHit& h : hits) {
+        if (h.splitter) glowSpot(h.point, 0.30f, eye, 0.7f, 0.9f, 1.0f, 0.9f * pulse);
+        else            glowSpot(h.point, 0.22f, eye, 1.0f, 0.55f, 0.45f, 0.9f * pulse);
+    }
 
-    // Glow at the end of the beam: big and green-white on the sensor, small and red on a wall.
-    Vec3 end = segments.back().b;
-    if (sensorHit) glowSpot(end, 0.45f, eye, 0.5f, 1.0f, 0.6f, 1.0f * pulse);
-    else           glowSpot(end, 0.12f, eye, 1.0f, 0.35f, 0.3f, 0.7f * pulse);
+    // Glow at the end of every segment that is not a mirror hit: big and green-white on a sensor,
+    // small and red on a wall, an obstacle or the back of a mirror.
+    for (size_t i = 0; i < segments.size(); ++i) {
+        const LaserSegment& s = segments[i];
+        if (endSensor[i] >= 0) { glowSpot(s.b, 0.45f, eye, 0.5f, 1.0f, 0.6f, 1.0f * pulse); continue; }
+        bool atMirror = false;
+        for (const MirrorHit& h : hits)
+            if (length(h.point - s.b) < 0.02f) { atMirror = true; break; }
+        if (!atMirror) glowSpot(s.b, 0.12f, eye, 1.0f, 0.35f, 0.3f, 0.7f * pulse * s.intensity);
+    }
 
     // Sparks: small glowing dots that fly off every mirror hit (warm white). Each spark is a
     // pure function of time (see core/effects.h), so nothing is stored between frames.
@@ -104,11 +126,12 @@ void drawLaser(const Emitter& emitter,
             Spark s = sparkAt(h.point, h.normal, h.mirror, k, time);   // seed = mirror index: stable when the beam changes
             glowSpot(s.pos, s.radius, eye, 1.0f, 0.8f, 0.5f, s.alpha);
         }
-    // ...and a green shower from the sensor face while the beam touches it.
-    if (sensorHit) {
-        Vec3 back = normalize(segments.back().a - segments.back().b);   // pointing back towards the beam source
+    // ...and a green shower from the face of every sensor the beam touches.
+    for (size_t i = 0; i < segments.size(); ++i) {
+        if (endSensor[i] < 0) continue;
+        Vec3 back = normalize(segments[i].a - segments[i].b);          // pointing back towards the beam source
         for (int k = 0; k < SPARKS_PER_HIT; ++k) {
-            Spark s = sparkAt(end, back, 100, k, time);
+            Spark s = sparkAt(segments[i].b, back, 100 + endSensor[i], k, time);
             glowSpot(s.pos, s.radius * 1.3f, eye, 0.5f, 1.0f, 0.6f, s.alpha);
         }
     }

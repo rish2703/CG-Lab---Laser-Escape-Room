@@ -153,7 +153,7 @@ static const char* statusText(const Game& game) {
                 return "One mirror is bouncing the beam. Use the other mirror to guide it to the green sensor.";
             // Two or more mirrors are bouncing the beam: how near does it end to the sensor?
             if (!game.beam().empty()) {
-                Vec3 end = game.beam().back().b, sensor = game.level().sensor.pos;
+                Vec3 end = game.beam().back().b, sensor = game.level().sensors[0].pos;
                 float dx = end.x - sensor.x, dz = end.z - sensor.z;
                 if (dx * dx + dz * dz < 2.5f * 2.5f)
                     return "Close! Fine-tune the last mirror (Q / E) until the beam lands on the green sensor.";
@@ -339,11 +339,12 @@ int main() {
         for (int i = 0; i < (int)game.mirrors().size(); ++i)
             drawMirror(game.mirrors()[i], i == app.targetMirror);   // targeted mirror gets a highlight frame
         drawEmitter(level.emitter, time);
-        drawSensor(level.sensor, game.solved(), time);              // stays lit once solved (latched)
+        for (const Sensor& sensor : level.sensors)
+            drawSensor(sensor, game.solved(), time);                // stays lit once solved (latched)
         drawLabProps(level, game.solved(), time);
 
         // ---- 2) The beam (blended, must come after everything opaque)
-        drawLaser(level.emitter, game.beam(), game.hits(), game.sensorHitNow(), level.sensor.pos, eye, time);
+        drawLaser(level.emitter, game.beam(), game.hits(), game.sensors(), eye, time);
 
         // ---- 3) Debug drawing, then the 2D overlay, always last
         if (app.showDebugDraw)

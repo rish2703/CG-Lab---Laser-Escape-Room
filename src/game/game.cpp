@@ -58,11 +58,12 @@ bool Game::takeSpawnRequest() {
 
 // The laser is traced from the CURRENT mirror angles, so it always matches the picture.
 void Game::retrace() {
-    Sensor s = level_->sensor;                    // traceLaser resets and sets s.hit
+    sensors_ = level_->sensors;                   // traceLaser resets and sets each sensor's hit flag
     hits_.clear();
     segments_  = traceLaser(level_->emitter, mirrors_, laserBlockers(*level_, door_.openAmount < 0.5f),
-                            level_->room, s, 8, &hits_);
-    sensorLive_ = s.hit;
+                            level_->room, sensors_, 8, &hits_);
+    sensorLive_ = !sensors_.empty();              // solved = the beam reaches EVERY sensor at the same time
+    for (const Sensor& s : sensors_) sensorLive_ = sensorLive_ && s.hit;
 }
 
 void Game::finishLevel(GameEvents& ev) {

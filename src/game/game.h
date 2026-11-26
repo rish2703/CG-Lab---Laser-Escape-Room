@@ -50,7 +50,8 @@ public:
     const Door& door() const           { return door_; }
     float doorOpenAmount() const       { return door_.openAmount; }
     bool  solved() const               { return solved_; }          // latched
-    bool  sensorHitNow() const         { return sensorLive_; }      // the beam touches the sensor this frame
+    bool  sensorHitNow() const         { return sensorLive_; }      // the beam touches EVERY sensor this frame
+    const std::vector<Sensor>& sensors() const { return sensors_; } // the level's sensors with this frame's hit flags
     float roomLight() const;                      // 0 (dark) .. 1 (fully on)
     float worldTime() const            { return worldTime_; }       // seconds; stops while paused
     // Flashlight brightness multiplier (0..1): stutters for ~1.4 s after a level starts or is
@@ -73,6 +74,7 @@ private:
     Door  door_;
     bool  solved_ = false;
     bool  sensorLive_ = false;
+    std::vector<Sensor> sensors_;                 // copy of the level's sensors; hit flags set by retrace()
     bool  paused_ = false;
     bool  spawnRequested_ = false;
     float stateTime_ = 0.0f;                      // seconds spent in the current state

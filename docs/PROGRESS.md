@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 14 - HUD and UX, application layer (done, waiting for the student to confirm)
-**Next step:** 15 - Polish and testing
+**Current step:** L2-1 - Beam splitter trace, multi-sensor and solver tests (done, waiting for the student to confirm)
+**Next step:** L2-2 - Sliding mirrors and the turret (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
 
 ## Machine
 
@@ -86,6 +86,15 @@
 - Level 1 shortcut (found by the student while playing, 2026-11-26): mirror A alone at -160 degrees sends the beam in a diagonal south of the pillar straight into the sensor, so mirror B is not needed. PLAN.md allowed other solutions; the student accepted it for Level 1. Audit result: 73 of 5184 angle combinations solve Level 1, 72 of them skip a mirror (A = -160 with any angle for B).
 - To stop this in future levels: `Level::requireAllMirrors` (default true) and test 12 "shortcut audit" in `tests/test_laser.cpp` (all 5 degree combinations, up to 3 mirrors; fails if a solution uses fewer mirrors than the level has). Level 1 sets the flag to false with a comment. For 4 or more mirrors the audit is skipped (too many combinations): improve it before relying on it for such a level. The student will share the Level 2 plan later.
 
+- L2-1 core changes: `traceLaser` now uses a ray stack (struct Ray {P, d, ignore, intensity, depth}); a splitter (`MirrorKind::Splitter`) works from both sides and pushes a reflected and a transmitted ray at half intensity; the beam-segment cap is `MAX_BEAM_SEGMENTS` (32); the bounce cap `maxBounces` (8) is unchanged (a chain still gives maxBounces + 1 segments). Sensors are a vector (`Level::sensors`); the old single-`Sensor&` signature is kept as an overload, so Level 1 tests were not rewritten. `LaserSegment::intensity`, `MirrorHit::splitter`, `Emitter::muzzle` (0.05 default, 0.5 for the Level 2 turret), `beamDirFromYawDeg(a)` = (cos a, 0, sin a).
+- Rails: `Mirror::railA/railB/slideSteps/slideStep`, `setSlideStep(m, step)` (clamped, derives `pos`), `hasRail()`. Keys Z/C, collision on slide and drawing are L2-2.
+- Level data: `LevelCase { emitterAimYawDeg, start poses, solution poses }`, `MirrorPose { yawDeg, slideStep }`, `Level::cases` (empty for Level 1), terminal data, helpers `caseCount`, `caseEmitter`, `caseMirrors(level, case, solution)`. `level2()` holds Level 2 (mirrors: 0 splitter, 1 = M1 for Node A, 2 = M2 for Node B). Level 2 is NOT in `allLevels()` on purpose: finishing Level 1 must still lead to the ending until the case flow exists (L2-3).
+- `Game` now keeps `sensors_` (live hit flags) and `sensorHitNow()` means EVERY sensor is lit. `drawLaser` takes the sensors vector, handles several sensors and per-segment intensity (weaker beams dimmer, core never below 35 %), draws splitter glows bigger and cool white. Checked visually (framebuffer capture, hook removed): solved Level 1 still shows the beam running on to the sensor face with the green glow and sparks.
+- Level 2 solver results (tests/test_level2.cpp, 0.1 s): every case starts unsolved; the designed solutions in `levels.cpp` light both nodes; Node A can be lit by 9 / 8 / 11 of the 1512 poses of M1 and Node B by 9 / 18 / 5 of the 1512 poses of M2 (cases 1 / 2 / 3); 81 / 144 / 55 combined pose pairs light both nodes. Reference solutions found by the search: case 1 M1 yaw -140 slide 7, M2 yaw -50 slide 11; case 2 M1 -145 slide 12, M2 -45 slide 5; case 3 M1 -135 slide 1, M2 -55 slide 17.
+- Shortcut audit for Level 2 (the student's rule: every mirror must be needed): the splitter alone lights nothing, and NO single mirror lights both nodes (0 poses for M1 and for M2 in all 3 cases); with both mirrors present, every both-lit combination of a 28,224-combination coarse grid uses both mirrors. A first, stricter version ("each node only by its own mirror") failed and was replaced: it confused two things. INFORMATION (not a failure): a mirror can reach the OTHER node (M2 alone can reach Node A in 5 / 6 / 4 poses, M1 alone can reach Node B in 0 / 10 / 10 poses), so a case can also be solved with the two mirrors "swapped". Both mirrors are still needed. Open question for the student: accept this or forbid it (for example with an obstacle or a sensor acceptance angle).
+- Solving by hand needs only the designed values; the table in LEVEL2_PLAN.md was a good starting point (the solver confirmed all hand-derived solutions, and the first search hit is a slightly different one).
+- LEVEL2_PLAN.md is still an untracked file in the repo folder (not committed yet).
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -109,3 +118,4 @@
 - Step 13: generated sound effects, miniaudio audio module, sounds hooked to mirror turns, solve, door, ending; hum and ambient loops; works without an audio device.
 - Step 14: help overlay, physics readout with diagram, adaptive coaching line, polished title, pause and ending screens (real-world uses), level name and help reminder; new `ui/screens.cpp`.
 - Shortcut audit added (test 12 in `test_laser`), Level 1 shortcut documented and accepted; 6 test programs pass.
+- L2-1: ray-stack trace with beam splitter, several sensors, rails data, Level 2 data and cases, solver and shortcut audit tests (`test_level2`, 7 test programs pass).

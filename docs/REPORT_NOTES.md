@@ -43,3 +43,5 @@ Raw material for the project report and presentations.
 - [ ] Step 14 screenshots: title screen, help overlay, the physics readout panel with the diagram (best figure for the application section), the "Close!" coaching line, the paused screen, and the ending screen with the real-world uses.
 - The CO4 application argument (optics trainer, live law of reflection, real-world line) is written up in `docs/IMPLEMENTATION_REPORT.md` section 16.4.
 - Testing chapter: the shortcut audit result (73 of 5184 combinations solve Level 1, 72 skip a mirror) is a good example of testing level design, not only code. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.5.
+- Level 2 solver results table (cases 1 to 3: 9 / 8 / 11 and 9 / 18 / 5 single-branch solutions, 81 / 144 / 55 combined) and the shortcut audit are written up in `docs/IMPLEMENTATION_REPORT.md` section 17.1. Good for the testing chapter: level design verified by exhaustive search.
+- Tests: new `test_level2` (splitter unit tests A1 to A9, solver, audit); `ctest` runs 7 test programs, all pass.

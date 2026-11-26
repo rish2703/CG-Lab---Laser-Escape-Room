@@ -140,14 +140,14 @@ static void test8_levelsSolvable() {
         if (L.solutionYawDeg.size() != L.mirrors.size()) continue;
         std::vector<Box> blockers = laserBlockers(L, /*doorClosed=*/true);
 
-        Sensor atStart = L.sensor;
+        Sensor atStart = L.sensors[0];
         traceLaser(L.emitter, L.mirrors, blockers, L.room, atStart);
         if (atStart.hit) std::printf("    level '%s' starts already solved\n", L.name.c_str());
         CHECK(!atStart.hit);
 
         std::vector<Mirror> solved = L.mirrors;
         for (size_t i = 0; i < solved.size(); ++i) solved[i].yawDeg = L.solutionYawDeg[i];
-        Sensor atSolution = L.sensor;
+        Sensor atSolution = L.sensors[0];
         traceLaser(L.emitter, solved, blockers, L.room, atSolution);
         if (!atSolution.hit) std::printf("    level '%s' is NOT solved by its solution yaws\n", L.name.c_str());
         CHECK(atSolution.hit);
@@ -191,7 +191,7 @@ static void test10_propsClearOfBeam() {
         std::vector<Mirror> solved = L.mirrors;
         for (size_t i = 0; i < solved.size() && i < L.solutionYawDeg.size(); ++i)
             solved[i].yawDeg = L.solutionYawDeg[i];
-        Sensor s = L.sensor;
+        Sensor s = L.sensors[0];
         auto segs = traceLaser(L.emitter, solved, laserBlockers(L, true), L.room, s);
         CHECK(!segs.empty());
         for (const Prop& p : L.props) {
@@ -242,7 +242,7 @@ static void test12_shortcutAudit() {
             std::vector<Mirror> ms = L.mirrors;
             for (int i = 0; i < M; ++i) ms[i].yawDeg = -175.0f + 5.0f * idx[i];
 
-            Sensor s = L.sensor;
+            Sensor s = L.sensors[0];
             std::vector<MirrorHit> hits;
             traceLaser(L.emitter, ms, blockers, L.room, s, 8, &hits);
             if (s.hit) {

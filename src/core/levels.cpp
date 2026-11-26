@@ -19,8 +19,10 @@ static Level makeLevel1() {
     L.emitter = { { -4.9f, 1.2f, 3.0f }, { 1.0f, 0.0f, 0.0f } };
 
     // Sensor on the east wall at z = -3.
-    L.sensor.pos    = { 4.9f, 1.2f, -3.0f };
-    L.sensor.radius = 0.4f;
+    Sensor sensor;
+    sensor.pos    = { 4.9f, 1.2f, -3.0f };
+    sensor.radius = 0.4f;
+    L.sensors.push_back(sensor);
 
     // Solution path: emitter -> A (turn to -Z) -> B (turn to +X) -> sensor.
     //   A at yaw -135: n = (sin, cos)(-135) = (-0.707, -0.707): +X reflects to -Z
@@ -60,6 +62,120 @@ static Level makeLevel1() {
 const std::vector<Level>& allLevels() {
     static const std::vector<Level> levels = { makeLevel1() };
     return levels;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Level 2 "Recalibration" (LEVEL2_PLAN.md section 2). One lab room, three cases: in each case the
+// emitter turret points in a different direction and the player re-aligns the equipment so that
+// the beam splitter's two beams light Node A and Node B together.
+// Beam direction a = (cos a, 0, sin a): 0 = east, positive turns towards +Z (south).
+static Level makeLevel2() {
+    Level L;
+    L.name = "Recalibration";
+    L.hint = "The emitter has drifted. Power the laser at the terminal, then slide and turn "
+             "the two mirrors so both nodes light up.";
+
+    L.spawnPos    = { 3.0f, 1.6f, 3.0f };
+    L.spawnYawDeg = -45.0f;                                   // looking north-west, into the room
+
+    L.room.bounds = { { -5.0f, 0.0f, -5.0f }, { 5.0f, 3.0f, 5.0f } };
+
+    // Freestanding turret on a pedestal; the beam starts 0.5 m in front of its centre.
+    L.emitter        = { { -3.2f, 1.2f, 0.0f }, { 1.0f, 0.0f, 0.0f } };
+    L.emitter.muzzle = 0.5f;
+
+    // Node A on the north wall, Node B on the west wall (generous radius 0.45).
+    Sensor nodeA; nodeA.pos = { 1.5f, 1.2f, -4.9f };  nodeA.radius = 0.45f;
+    Sensor nodeB; nodeB.pos = { -4.9f, 1.2f, -3.0f }; nodeB.radius = 0.45f;
+    L.sensors = { nodeA, nodeB };
+
+    // Mirror 0: the beam splitter (fixed, two-sided). Mirror 1 (M1) lights Node A, mirror 2 (M2)
+    // lights Node B. Both slide along a rail (20 steps) and rotate.
+    Mirror splitter;
+    splitter.kind = MirrorKind::Splitter; splitter.pos = { -1.0f, 1.2f, 0.0f };
+    splitter.yawDeg = 45.0f; splitter.width = 1.6f;
+
+    Mirror m1;                                                // rail along z at x = 1.5
+    m1.width = 1.6f;
+    m1.railA = { 1.5f, 1.2f, -1.4f }; m1.railB = { 1.5f, 1.2f, 1.4f }; m1.slideSteps = 20;
+
+    Mirror m2;                                                // rail along x at z = -3
+    m2.width = 1.2f;
+    m2.railA = { -3.0f, 1.2f, -3.0f }; m2.railB = { 0.0f, 1.2f, -3.0f }; m2.slideSteps = 20;
+
+    L.mirrors = { splitter, m1, m2 };
+
+    // Three pre-tested cases. Turret aims 0, +10 and -10 degrees (at least 10 degrees apart, so the
+    // solutions really differ). Poses are { yaw, slideStep } per mirror; the splitter never moves.
+    // The solutions below are checked by tests/test_level2.cpp, which also searches all alternatives.
+    LevelCase c1, c2, c3;
+    c1.emitterAimYawDeg = 0.0f;
+    c1.start    = { {  45.0f, 0 }, { -90.0f,  5 }, { -90.0f, 15 } };
+    c1.solution = { {  45.0f, 0 }, { -135.0f, 10 }, { -45.0f, 13 } };
+
+    c2.emitterAimYawDeg = 10.0f;
+    c2.start    = { {  45.0f, 0 }, { -110.0f, 12 }, { -20.0f,  4 } };
+    c2.solution = { {  45.0f, 0 }, { -140.0f, 16 }, { -40.0f,  7 } };
+
+    c3.emitterAimYawDeg = -10.0f;
+    c3.start    = { {  45.0f, 0 }, { -160.0f,  8 }, { -70.0f, 16 } };
+    c3.solution = { {  45.0f, 0 }, { -130.0f,  4 }, { -50.0f, 19 } };
+    L.cases = { c1, c2, c3 };
+
+    // Terminal desk in the south-west.
+    L.hasTerminal = true;
+    L.terminalPos = { -4.2f, 0.0f, 3.6f };
+    L.terminalRadius = 1.8f;
+
+    // Exit alcove on the south wall, same pattern as Level 1.
+    L.obstacles.push_back({ { -1.1f, 0.0f, 4.0f }, { -1.0f, 3.0f, 5.0f } });   // west side wall
+    L.obstacles.push_back({ {  1.0f, 0.0f, 4.0f }, {  1.1f, 3.0f, 5.0f } });   // east side wall
+    L.door.closedBox = { { -1.0f, 0.0f, 4.0f }, { 1.0f, 2.4f, 4.1f } };
+    L.exitZone       = { { -0.6f, 0.0f, 4.3f }, { 0.6f, 3.0f, 4.9f } };
+
+    // The first case's start state is the level's own mirror state.
+    for (int i = 0; i < (int)L.mirrors.size(); ++i) {
+        L.mirrors[i].yawDeg = L.cases[0].start[i].yawDeg;
+        setSlideStep(L.mirrors[i], L.cases[0].start[i].slideStep);
+    }
+    L.mirrors[0].yawDeg = 45.0f;                                // the splitter keeps its yaw
+    return L;
+}
+
+const Level& level2() {
+    static const Level level = makeLevel2();
+    return level;
+}
+
+int caseCount(const Level& level) {
+    return level.cases.empty() ? 1 : (int)level.cases.size();
+}
+
+Emitter caseEmitter(const Level& level, int caseIndex) {
+    Emitter e = level.emitter;
+    if (!level.cases.empty()) {
+        int c = caseIndex < 0 ? 0 : (caseIndex >= (int)level.cases.size() ? (int)level.cases.size() - 1 : caseIndex);
+        e.dir = beamDirFromYawDeg(level.cases[c].emitterAimYawDeg);
+    }
+    return e;
+}
+
+std::vector<Mirror> caseMirrors(const Level& level, int caseIndex, bool solution) {
+    std::vector<Mirror> mirrors = level.mirrors;
+    if (level.cases.empty()) {                                  // plain level (Level 1)
+        if (solution)
+            for (size_t i = 0; i < mirrors.size() && i < level.solutionYawDeg.size(); ++i)
+                mirrors[i].yawDeg = level.solutionYawDeg[i];
+        return mirrors;
+    }
+    int c = caseIndex < 0 ? 0 : (caseIndex >= (int)level.cases.size() ? (int)level.cases.size() - 1 : caseIndex);
+    const std::vector<MirrorPose>& poses = solution ? level.cases[c].solution : level.cases[c].start;
+    for (size_t i = 0; i < mirrors.size() && i < poses.size(); ++i) {
+        if (mirrors[i].kind == MirrorKind::Splitter) continue;  // the splitter never moves
+        mirrors[i].yawDeg = poses[i].yawDeg;
+        setSlideStep(mirrors[i], poses[i].slideStep);
+    }
+    return mirrors;
 }
 
 std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& mirrors, float doorOpenAmount) {

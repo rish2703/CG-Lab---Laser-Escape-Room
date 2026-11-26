@@ -3,17 +3,38 @@
 #pragma once
 #include "vec.h"
 
-// A rotatable mirror on a fixed stand. Only yawDeg changes during play.
-// It rotates about Y exactly like glRotatef(yawDeg, 0, 1, 0). With th = yaw:
+// Mirror: reflects only on its front face. Splitter (half-silvered mirror, Level 2): works from
+// BOTH sides and splits a beam into a reflected and a transmitted branch of half intensity each.
+enum class MirrorKind { Mirror, Splitter };
+
+// A mirror on a stand. It rotates about Y exactly like glRotatef(yawDeg, 0, 1, 0). With th = yaw:
 //   tangent (along the surface)  t = ( cos th, 0, -sin th )
 //   reflective-face normal       n = ( sin th, 0,  cos th )
-// Only the front face (the side n points to) reflects.
+// Only the front face (the side n points to) reflects (a splitter splits from either side).
+// Level 1 mirrors only change yawDeg. Level 2 mirrors can also SLIDE along a rail: slideStep
+// (0 .. slideSteps) picks the position on the straight line from railA to railB.
 struct Mirror {
-    Vec3  pos;            // centre of the glass (y = 1.2, the laser height)
+    Vec3  pos;            // centre of the glass (y = 1.2, the laser height); for a rail mirror: derived from slideStep
     float yawDeg = 0;
     float width  = 1.2f;
     float height = 1.6f;
+    MirrorKind kind = MirrorKind::Mirror;
+
+    Vec3  railA, railB;   // rail end points (only used when slideSteps > 0)
+    int   slideSteps = 0; // number of steps from railA to railB (0 = the mirror cannot slide)
+    int   slideStep  = 0;
+
+    bool hasRail() const { return slideSteps > 0; }
 };
+
+// Moves a rail mirror to the given step (clamped to 0 .. slideSteps) and updates its position.
+inline void setSlideStep(Mirror& m, int step) {
+    if (!m.hasRail()) return;
+    step = step < 0 ? 0 : (step > m.slideSteps ? m.slideSteps : step);
+    m.slideStep = step;
+    float f = (float)step / (float)m.slideSteps;                 // 0 at railA .. 1 at railB
+    m.pos = m.railA + (m.railB - m.railA) * f;
+}
 
 // Axis-aligned box: pillars, alcove walls, door panel, ...
 struct Box {
@@ -29,11 +50,17 @@ struct Prop {
     Box      box;
 };
 
-// The laser source. dir is horizontal and normalised.
+// The laser source. dir is horizontal and normalised. The beam starts `muzzle` metres in front
+// of pos (just past the lens; a freestanding turret uses a larger offset).
 struct Emitter {
-    Vec3 pos;
-    Vec3 dir;
+    Vec3  pos;
+    Vec3  dir;
+    float muzzle = 0.05f;
 };
+
+// Beam direction for a turret aim angle: (cos a, 0, sin a). a = 0 points east (+X) and a positive
+// angle turns towards +Z (south), as in LEVEL2_PLAN.md.
+inline Vec3 beamDirFromYawDeg(float aDeg) { return { std::cos(radians(aDeg)), 0.0f, std::sin(radians(aDeg)) }; }
 
 // The target. Treated as a circle of this radius in the XZ plane.
 struct Sensor {
@@ -54,14 +81,17 @@ struct Room {
     Box bounds;
 };
 
-// One straight piece of the laser beam, from a to b.
+// One straight piece of the laser beam, from a to b. intensity: 1 for the full beam, 0.5 after one
+// split, 0.25 after two, ... (the renderer makes weaker beams dimmer).
 struct LaserSegment {
-    Vec3 a, b;
+    Vec3  a, b;
+    float intensity = 1.0f;
 };
 
-// Recorded by traceLaser every time the beam reflects off a mirror front.
+// Recorded by traceLaser every time the beam reflects off a mirror front (or splits at a splitter).
 // Used by the physics readout (law of reflection) on the HUD.
 struct MirrorHit {
+    bool  splitter = false;   // true if the beam hit a beam splitter (it was split, not just reflected)
     int   mirror = -1;        // index into the mirrors vector
     Vec3  point;              // where the beam touched the mirror
     Vec3  incoming;           // unit beam direction before reflection
