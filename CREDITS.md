@@ -10,7 +10,3 @@ third-party libraries are used:
 | stb_easy_font (`third_party/stb_easy_font.h`) | 1.2 | On-screen text | MIT **or** public domain (Unlicense), at our choice | https://github.com/nothings/stb |
 
 OpenGL itself is provided by the graphics driver and the operating system.
-
-## Ideas and techniques
-
-- Optimus/PowerXpress exported symbols (`NvOptimusEnablement`, `AmdPowerXpressRequestHighPerformance`) in `src/main.cpp` ask laptops with two GPUs to use the dedicated one. This is a documented NVIDIA/AMD driver convention.

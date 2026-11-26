@@ -6,12 +6,8 @@
 
 #ifdef _WIN32
 #include <windows.h>   // must come before GL/gl.h on Windows
-// Laptops with two GPUs (Intel + NVIDIA/AMD): exporting these two symbols
-// asks the driver to run this program on the faster, dedicated GPU.
-extern "C" {
-__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
-__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
-}
+// Note: this laptop has Intel + NVIDIA GPUs. We deliberately do NOT ask for
+// the NVIDIA GPU; the game runs on the Intel GPU (the Windows default).
 #endif
 
 #include <GLFW/glfw3.h>   // also includes the system OpenGL header (GL/gl.h)

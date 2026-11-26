@@ -12,7 +12,7 @@
 ## Decisions
 
 - VS 2026 Build Tools are used instead of the 2022 version named in the plan (already installed, works the same).
-- Dual-GPU laptop: `main.cpp` exports `NvOptimusEnablement` so the game asks for the NVIDIA GPU.
+- Dual-GPU laptop: the game runs on the **Intel UHD GPU** (OpenGL 4.6). The student says the NVIDIA GPU does not work on this machine, so we do not request it (no `NvOptimusEnablement` export).
 - Git push is postponed to the end of the project; the GitHub account for it is `rish2703`.
 
 ## Known issues
