@@ -20,6 +20,15 @@ struct Box {
     Vec3 min, max;
 };
 
+// Lab furniture. It blocks the PLAYER (collision) but is placed away from the
+// beam path, so it never needs to block the laser. gfx/props.cpp draws each kind
+// inside its box.
+enum class PropKind { Desk, Crate, ControlPanel };
+struct Prop {
+    PropKind kind;
+    Box      box;
+};
+
 // The laser source. dir is horizontal and normalised.
 struct Emitter {
     Vec3 pos;

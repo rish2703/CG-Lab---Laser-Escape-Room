@@ -19,6 +19,7 @@ struct Level {
     std::vector<float>  solutionYawDeg;   // one per mirror: a yaw set that solves the level
 
     std::vector<Box> obstacles;           // pillars and alcove walls (block beam and player)
+    std::vector<Prop> props;              // desk, crates, console (block the player only)
     Door door;                            // its closedBox blocks the beam while closed
     Box  exitZone;                        // walking into this finishes the level
 };
@@ -28,7 +29,7 @@ const std::vector<Level>& allLevels();
 
 // Boxes the PLAYER cannot walk through: obstacles, each mirror with its stand
 // (a 0.8 x 0.8 m box around its centre), and the door panel until it is
-// almost fully open (openAmount > 0.9).
+// almost fully open (openAmount > 0.9), and the lab furniture.
 std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& mirrors, float doorOpenAmount);
 
 // Boxes that block the laser right now: the level's obstacles, plus the door

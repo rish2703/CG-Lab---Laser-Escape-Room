@@ -5,6 +5,7 @@
 // prints the failing line, and makes the program return a non-zero exit code.
 #include "core/laser.h"
 #include "core/levels.h"
+#include "core/collision.h"
 #include <cstdio>
 #include <cmath>
 
@@ -181,6 +182,32 @@ static void test9_hitInfo() {
     CHECK(hits.empty());
 }
 
+// 10. Lab furniture must stay clear of the solution beam (so props never hide or
+//     cut the laser), with 0.15 m of margin around every prop.
+static void test10_propsClearOfBeam() {
+    for (const Level& L : allLevels()) {
+        std::vector<Mirror> solved = L.mirrors;
+        for (size_t i = 0; i < solved.size() && i < L.solutionYawDeg.size(); ++i)
+            solved[i].yawDeg = L.solutionYawDeg[i];
+        Sensor s = L.sensor;
+        auto segs = traceLaser(L.emitter, solved, laserBlockers(L, true), L.room, s);
+        CHECK(!segs.empty());
+        for (const Prop& p : L.props) {
+            Vec2 lo = toXZ(p.box.min) - Vec2{ 0.15f, 0.15f };
+            Vec2 hi = toXZ(p.box.max) + Vec2{ 0.15f, 0.15f };
+            for (const LaserSegment& seg : segs) {
+                Vec2 a = toXZ(seg.a), b = toXZ(seg.b);
+                float len = length(b - a);
+                if (len < 1e-4f) continue;
+                float tIn, tOut;
+                bool hit = raySlab2D(a, normalize(b - a), lo, hi, tIn, tOut) && tOut > 0.0f && tIn < len;
+                if (hit) std::printf("    a prop box is on the beam path (level '%s')\n", L.name.c_str());
+                CHECK(!hit);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -198,6 +225,7 @@ int main() {
     run("7 bounce cap stops infinite loop",   test7_bounceCap);
     run("8 every level solvable, not pre-solved", test8_levelsSolvable);
     run("9 hit info: incidence = reflection angle", test9_hitInfo);
+    run("10 props are clear of the solution beam", test10_propsClearOfBeam);
     std::printf(g_failures == 0 ? "\nALL TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

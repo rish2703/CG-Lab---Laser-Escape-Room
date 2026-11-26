@@ -199,7 +199,12 @@ int main() {
         drawRoomShell(level.room);
         drawObstacles(level);
         drawDoor(level.door, doorOpenAmount);
-        for (const Mirror& m : mirrors) drawMirrorPlaceholder(m);
+        float time = (float)now;
+        bool  solved = false;                      // Step 11 sets this when the sensor is hit
+        for (const Mirror& m : mirrors) drawMirror(m, false);
+        drawEmitter(level.emitter, time);
+        drawSensor(level.sensor, false, time);     // lit = false until the laser is drawn and traced (Step 8)
+        drawLabProps(level, solved, time);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

@@ -92,3 +92,38 @@ void drawDisc(float radius, int slices) {
     }
     glEnd();
 }
+
+void drawRing(float innerRadius, float outerRadius, int slices) {
+    if (slices < 3) slices = 3;
+    glNormal3f(0, 1, 0);
+    glBegin(GL_QUAD_STRIP);                       // one strip: inner/outer vertex pairs around the circle
+    for (int i = slices; i >= 0; --i) {           // same winding as drawDisc (counter-clockwise from above)
+        float a = 2.0f * PI * i / slices;
+        float c = std::cos(a), s = std::sin(a);
+        glVertex3f(innerRadius * c, 0, innerRadius * s);
+        glVertex3f(outerRadius * c, 0, outerRadius * s);
+    }
+    glEnd();
+}
+
+void drawDome(float radius, int slices, int stacks) {
+    if (slices < 3) slices = 3;
+    if (stacks < 1) stacks = 1;
+    // Latitude goes from 0 (the rim) to 90 degrees (the top). For a sphere the
+    // surface normal at a point equals the direction from the centre to that
+    // point, so normal = (cos lat cos a, sin lat, cos lat sin a).
+    for (int j = 0; j < stacks; ++j) {
+        float lat0 = 0.5f * PI * j / stacks;
+        float lat1 = 0.5f * PI * (j + 1) / stacks;
+        glBegin(GL_QUAD_STRIP);
+        for (int i = 0; i <= slices; ++i) {
+            float a = 2.0f * PI * i / slices;
+            float c = std::cos(a), s = std::sin(a);
+            glNormal3f(std::cos(lat1) * c, std::sin(lat1), std::cos(lat1) * s);
+            glVertex3f(radius * std::cos(lat1) * c, radius * std::sin(lat1), radius * std::cos(lat1) * s);
+            glNormal3f(std::cos(lat0) * c, std::sin(lat0), std::cos(lat0) * s);
+            glVertex3f(radius * std::cos(lat0) * c, radius * std::sin(lat0), radius * std::cos(lat0) * s);
+        }
+        glEnd();
+    }
+}

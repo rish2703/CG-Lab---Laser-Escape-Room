@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 6 - Lighting (done, waiting for the student to confirm)
-**Next step:** 7 - Props and models
+**Current step:** 7 - Props, models and lab dressing (done, waiting for the student to confirm)
+**Next step:** 8 - Laser rendering
 
 ## Machine
 
@@ -38,6 +38,11 @@
 - Lighting lives in `gfx/lighting.cpp`: `lightingInit()` once, `lightingUpdate(eye, forward, flashlightOn, roomLight, flashlightPower)` every frame right after `applyLookAt`. LIGHT0 = flashlight (cutoff 22, exponent 12, attenuation 1/0.05/0.02), LIGHT1 = ceiling room light at (0, 2.8, 0), off until solved. `roomLightLevel(progress)` = smoothstep. `flashlightPower` (0..1) is there for the Step 12 start-up flicker.
 - TEMPORARY test key L fades the room light on/off in `main.cpp`; Step 11 replaces it with the real solve trigger.
 
+- Lab furniture is data: `Level::props` (`Prop{kind, box}`: Desk, Crate, ControlPanel). It blocks the player (in `playerBlockers`) but never the laser. Test 10 checks that no prop is within 0.15 m of the solution beam. Pipes, ceiling fan (at x = -1.5, z = 0, away from the ceiling lamp), beacon and exit markers are decoration with no collision.
+- `gfx/props.cpp` now has `drawMirror(mirror, targeted)`, `drawEmitter`, `drawSensor(sensor, lit, time)`, `drawLabProps(level, solved, time)`. The Step 5 mirror placeholder is gone. Glowing parts use `beginEmissive/endEmissive` (lighting off, state restored with glPushAttrib/glPopAttrib).
+- Fan and beacon already spin (driven by `time`); Step 12 only adds the solve sequence (beacon turns green via the `solved` flag, door slide, light fade).
+- `main.cpp` still passes `solved = false` and `lit = false`; Steps 8 and 11 feed the real values.
+
 ## Known issues
 
 - None yet.
@@ -51,3 +56,4 @@
 - Step 4: first-person camera, mouse look, WASD, camera tests (2/2 test programs pass).
 - Step 5: Level 1 room (floor, ceiling, walls, pillar, alcove, door), player collision with sliding, 3 test programs pass. Also prepared `MirrorHit` info in `traceLaser` for the Step 14 physics readout.
 - Step 6: ambient + flashlight + room light with fade, F toggles the flashlight, L (temporary) tests the room light.
+- Step 7: proper mirrors, emitter, sensor, door bands, lab dressing (desk+monitor, crates, control panel+beacon, pipes, ceiling fan, exit markers), new draw shapes (ring, dome), test 10.

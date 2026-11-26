@@ -1,7 +1,9 @@
-// props.cpp - room, obstacles, door and placeholder mirrors. See props.h.
+// props.cpp - room, obstacles, door, mirrors, emitter, sensor and lab dressing.
+// See props.h. Coordinates are metres; Y is up.
 #include "gfx/props.h"
 #include "gfx/draw.h"
 #include "gfx/gl.h"
+#include <cmath>
 
 // Cell size of the lit surfaces (metres). Small cells = smoother flashlight spot.
 static const float CELL = 0.5f;
@@ -11,6 +13,45 @@ static int cells(float length) {
     return n < 1 ? 1 : n;
 }
 
+// ------------------------------------------------------------------ helpers
+// Glowing things ignore lights: draw them with a plain colour. Push/pop the
+// attribute stack so lighting and colour are restored afterwards.
+static void beginEmissive() {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+}
+static void endEmissive() { glPopAttrib(); }
+
+// Box given by a centre and a size (convenient for small details).
+static void boxAt(float cx, float cy, float cz, float sx, float sy, float sz) {
+    drawBox({ cx - sx * 0.5f, cy - sy * 0.5f, cz - sz * 0.5f },
+            { cx + sx * 0.5f, cy + sy * 0.5f, cz + sz * 0.5f });
+}
+
+// Cylinder lying along an axis, starting at (x, y, z) and running `length` metres.
+// drawCylinder stands along +Y, so we turn it first (rotation about Z: +Y -> +X; about X: +Y -> +Z).
+static void pipeAlongX(float x, float y, float z, float length, float radius) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glRotatef(-90.0f, 0, 0, 1);
+    drawCylinder(radius, length, 16);
+    glPopMatrix();
+}
+static void pipeAlongZ(float x, float y, float z, float length, float radius) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glRotatef(90.0f, 1, 0, 0);
+    drawCylinder(radius, length, 16);
+    glPopMatrix();
+}
+static void pipeAlongY(float x, float y, float z, float length, float radius) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    drawCylinder(radius, length, 16);
+    glPopMatrix();
+}
+
+// ------------------------------------------------------------------ room
 void drawRoomShell(const Room& room) {
     const Vec3 a = room.bounds.min, b = room.bounds.max;
     const float sx = b.x - a.x, sy = b.y - a.y, sz = b.z - a.z;
@@ -40,7 +81,7 @@ void drawRoomShell(const Room& room) {
 }
 
 void drawObstacles(const Level& level) {
-    // First obstacle(s) are the pillar, the rest are alcove walls. Same material for now.
+    // The pillar and the alcove walls. Same material for now.
     glColor3f(0.45f, 0.47f, 0.52f);
     for (const Box& b : level.obstacles)
         drawBox(b.min, b.max);
@@ -49,25 +90,273 @@ void drawObstacles(const Level& level) {
 void drawDoor(const Door& door, float openAmount) {
     const Box& b = door.closedBox;
     float lift = openAmount * (b.max.y - b.min.y);          // slides UP by its own height
+    float cx = (b.min.x + b.max.x) * 0.5f, cz = (b.min.z + b.max.z) * 0.5f;
+    float w  = b.max.x - b.min.x,          d  = b.max.z - b.min.z;
     glPushMatrix();
     glTranslatef(0.0f, lift, 0.0f);
-    glColor3f(0.75f, 0.45f, 0.10f);                         // hazard orange
+    glColor3f(0.75f, 0.45f, 0.10f);                         // hazard orange panel
     drawBox(b.min, b.max);
+    glColor3f(0.12f, 0.12f, 0.14f);                         // two dark bands, slightly proud of both faces
+    boxAt(cx, 0.35f, cz, w, 0.14f, d + 0.02f);
+    boxAt(cx, 1.95f, cz, w, 0.14f, d + 0.02f);
     glPopMatrix();
 }
 
-void drawMirrorPlaceholder(const Mirror& m) {
+// ------------------------------------------------------------------ mirror
+void drawMirror(const Mirror& m, bool targeted) {
+    const float w = m.width, h = m.height;
+    const float y0 = 0.4f;                                  // glass starts 0.4 m above the floor
+    const float bar = 0.05f;                                // frame bar width
+
     glPushMatrix();
     glTranslatef(m.pos.x, 0.0f, m.pos.z);                   // 1) move to the stand position
     glRotatef(m.yawDeg, 0.0f, 1.0f, 0.0f);                  // 2) turn about the vertical axis
+    // (order matters: with rotate first the mirror would swing around the world origin)
 
-    // Stand: a post from the floor up to the glass (does not turn visibly; it is a thin box).
-    glColor3f(0.20f, 0.20f, 0.22f);
-    drawBox({ -0.15f, 0.0f, -0.15f }, { 0.15f, 0.4f, 0.15f });
+    // Stand: round base plate and a post up to the frame.
+    glColor3f(0.18f, 0.19f, 0.22f);
+    drawCylinder(0.3f, 0.04f, 24);
+    drawCylinder(0.05f, y0, 12);
 
-    // Glass panel: 1.2 m wide, 1.6 m tall, 0.04 m thick, from 0.4 m up to 2.0 m.
-    // Local +Z is the reflective front face (PLAN.md section 8).
-    glColor3f(0.55f, 0.80f, 0.90f);
-    drawBox({ -m.width * 0.5f, 0.4f, -0.02f }, { m.width * 0.5f, 0.4f + m.height, 0.02f });
+    // Frame: 4 bars around the glass. Highlighted when targeted.
+    if (targeted) glColor3f(1.0f, 0.85f, 0.2f);
+    else          glColor3f(0.25f, 0.27f, 0.30f);
+    boxAt(0, y0 + bar * 0.5f,     0.0f, w, bar, 0.07f);                       // bottom
+    boxAt(0, y0 + h - bar * 0.5f, 0.0f, w, bar, 0.07f);                       // top
+    boxAt(-w * 0.5f + bar * 0.5f, y0 + h * 0.5f, 0.0f, bar, h, 0.07f);        // left
+    boxAt( w * 0.5f - bar * 0.5f, y0 + h * 0.5f, 0.0f, bar, h, 0.07f);        // right
+
+    // Back plate (dark metal): this is the side that does NOT reflect.
+    glColor3f(0.14f, 0.15f, 0.17f);
+    drawBox({ -w * 0.5f + bar, y0 + bar, -0.035f }, { w * 0.5f - bar, y0 + h - bar, -0.01f });
+
+    // Glass: its front face (+Z) is slightly recessed behind the frame front.
+    glColor3f(0.65f, 0.85f, 0.95f);
+    drawBox({ -w * 0.5f + bar, y0 + bar, -0.01f }, { w * 0.5f - bar, y0 + h - bar, 0.015f });
     glPopMatrix();
+}
+
+// ------------------------------------------------------------------ emitter and sensor
+void drawEmitter(const Emitter& e, float time) {
+    // Body: a box against the wall (the emitter shoots along +X from the west wall).
+    glColor3f(0.55f, 0.12f, 0.10f);
+    boxAt(e.pos.x, e.pos.y, e.pos.z, 0.2f, 0.3f, 0.3f);              // x from -5.0 to -4.8: flat against the wall
+    glColor3f(0.15f, 0.15f, 0.17f);
+    boxAt(e.pos.x, e.pos.y + 0.18f, e.pos.z, 0.14f, 0.06f, 0.2f);     // cooling block on top
+
+    // Lens: a glowing red disc on the front face. A disc faces +Y, so turn it to face +X.
+    float glow = 0.75f + 0.25f * std::sin(time * 6.0f);
+    beginEmissive();
+    glColor3f(glow, 0.1f * glow, 0.1f * glow);
+    glPushMatrix();
+    glTranslatef(e.pos.x + 0.101f, e.pos.y, e.pos.z);        // just in front of the body (avoids z-fighting)
+    glRotatef(-90.0f, 0, 0, 1);                              // +Y -> +X
+    drawDisc(0.07f, 20);
+    glPopMatrix();
+    endEmissive();
+}
+
+void drawSensor(const Sensor& s, bool lit, float time) {
+    // The sensor sits on the east wall and faces west (-X). Its centre is at s.pos.
+    // Back plate, a little bigger than the active area.
+    glColor3f(0.17f, 0.18f, 0.21f);
+    boxAt(s.pos.x + 0.05f, s.pos.y, s.pos.z, 0.1f, s.radius * 2.0f + 0.2f, s.radius * 2.0f + 0.2f);
+
+    // Rings and centre: discs face +Y, rotate +Y -> -X.
+    glPushMatrix();
+    glTranslatef(s.pos.x - 0.001f, s.pos.y, s.pos.z);
+    glRotatef(90.0f, 0, 0, 1);
+
+    glColor3f(0.06f, 0.07f, 0.08f);                          // dark centre (lit normally)
+    drawDisc(s.radius * 0.7f, 28);
+
+    beginEmissive();
+    if (lit) {                                               // hit: bright, gently pulsing green
+        float p = 0.85f + 0.15f * std::sin(time * 8.0f);
+        glColor3f(0.3f * p, 1.0f * p, 0.4f * p);
+    } else {                                                 // waiting: dim green
+        glColor3f(0.05f, 0.35f, 0.12f);
+    }
+    glTranslatef(0.0f, 0.002f, 0.0f);                        // lift the ring slightly off the centre disc
+    drawRing(s.radius * 0.72f, s.radius, 32);
+    endEmissive();
+    glPopMatrix();
+}
+
+// ------------------------------------------------------------------ lab dressing
+static void drawDesk(const Box& b, float time) {
+    const float topY = 0.72f;
+    const float cx = (b.min.x + b.max.x) * 0.5f;
+
+    // Desk: top slab, 4 legs, and a back panel.
+    glColor3f(0.42f, 0.30f, 0.20f);
+    drawBox({ b.min.x, topY, b.min.z }, { b.max.x, b.max.y, b.max.z });
+    glColor3f(0.20f, 0.21f, 0.24f);
+    const float leg = 0.06f;
+    drawBox({ b.min.x, 0, b.min.z }, { b.min.x + leg, topY, b.min.z + leg });
+    drawBox({ b.max.x - leg, 0, b.min.z }, { b.max.x, topY, b.min.z + leg });
+    drawBox({ b.min.x, 0, b.max.z - leg }, { b.min.x + leg, topY, b.max.z });
+    drawBox({ b.max.x - leg, 0, b.max.z - leg }, { b.max.x, topY, b.max.z });
+    drawBox({ b.min.x + leg, 0.25f, b.min.z }, { b.max.x - leg, topY, b.min.z + 0.03f });
+
+    // Monitor facing +Z (into the room), near the wall.
+    const float top = b.max.y;
+    const float mz = b.min.z + 0.3f;
+    glColor3f(0.10f, 0.10f, 0.12f);
+    boxAt(cx, top + 0.01f, mz, 0.28f, 0.02f, 0.18f);         // foot
+    boxAt(cx, top + 0.10f, mz, 0.05f, 0.18f, 0.05f);         // neck
+    boxAt(cx, top + 0.38f, mz, 0.66f, 0.40f, 0.04f);         // bezel
+    boxAt(cx + 0.1f, top + 0.03f, mz + 0.38f, 0.40f, 0.03f, 0.14f);   // keyboard
+
+    // Screen: glowing panel on the front of the bezel with a few "text" lines.
+    beginEmissive();
+    glColor3f(0.08f, 0.35f, 0.42f);
+    boxAt(cx, top + 0.38f, mz + 0.021f, 0.58f, 0.32f, 0.004f);
+    float blink = (std::fmod(time, 1.0f) < 0.5f) ? 1.0f : 0.4f;
+    glColor3f(0.3f * blink, 0.9f * blink, 0.6f * blink);
+    for (int i = 0; i < 4; ++i)
+        boxAt(cx - 0.08f, top + 0.50f - 0.07f * i, mz + 0.024f, 0.36f - 0.06f * (i & 1), 0.02f, 0.004f);
+    endEmissive();
+}
+
+static void drawCrate(const Box& b) {
+    const float t = 0.04f;                                   // thickness of the dark edge frame
+    glColor3f(0.45f, 0.32f, 0.17f);                          // wood
+    drawBox(b.min, b.max);
+    glColor3f(0.28f, 0.19f, 0.10f);                          // darker corner posts and top/bottom bands
+    const Vec3 lo = b.min - Vec3{ 0.01f, 0.0f, 0.01f };
+    const Vec3 hi = b.max + Vec3{ 0.01f, 0.0f, 0.01f };
+    drawBox({ lo.x, lo.y, lo.z }, { lo.x + t, hi.y, lo.z + t });
+    drawBox({ hi.x - t, lo.y, lo.z }, { hi.x, hi.y, lo.z + t });
+    drawBox({ lo.x, lo.y, hi.z - t }, { lo.x + t, hi.y, hi.z });
+    drawBox({ hi.x - t, lo.y, hi.z - t }, { hi.x, hi.y, hi.z });
+    drawBox({ lo.x, hi.y - t, lo.z }, { hi.x, hi.y, hi.z });            // top band
+    drawBox({ lo.x, lo.y, lo.z }, { hi.x, lo.y + t, hi.z });            // bottom band
+}
+
+// Warning beacon: base, dome and a dark paddle that spins around the lamp.
+// Red while the level is unsolved, green once solved.
+static void drawBeacon(float x, float y, float z, bool solved, float time) {
+    glColor3f(0.15f, 0.15f, 0.17f);
+    pipeAlongY(x, y, z, 0.06f, 0.09f);
+
+    beginEmissive();
+    if (solved) glColor3f(0.2f, 0.95f, 0.3f);
+    else {
+        float p = 0.7f + 0.3f * std::sin(time * 6.0f);
+        glColor3f(p, 0.05f, 0.05f);
+    }
+    glPushMatrix();
+    glTranslatef(x, y + 0.06f, z);
+    drawDome(0.075f, 16, 6);
+    glPopMatrix();
+    endEmissive();
+
+    // Spinning paddle (object hierarchy: translate to the lamp, then rotate, then offset the box).
+    glPushMatrix();
+    glTranslatef(x, y + 0.10f, z);
+    glRotatef(time * 240.0f, 0, 1, 0);
+    glColor3f(0.08f, 0.08f, 0.09f);
+    boxAt(0.085f, 0.0f, 0.0f, 0.04f, 0.07f, 0.09f);
+    glPopMatrix();
+}
+
+static void drawControlPanel(const Box& b, bool solved, float time) {
+    const float cx = (b.min.x + b.max.x) * 0.5f;
+
+    // Console body, with a slightly wider top.
+    glColor3f(0.24f, 0.27f, 0.31f);
+    drawBox(b.min, b.max);
+    glColor3f(0.14f, 0.15f, 0.18f);
+    drawBox({ b.min.x - 0.02f, b.max.y, b.min.z - 0.02f }, { b.max.x + 0.02f, b.max.y + 0.04f, b.max.z });
+
+    // Buttons and indicator lights on the front face (it faces -Z, towards the room).
+    const float fz = b.min.z - 0.012f;
+    beginEmissive();
+    for (int row = 0; row < 2; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            bool on = ((row * 4 + col) % 3 == 0);
+            float px = cx - 0.36f + col * 0.24f;
+            float py = 0.80f + row * 0.18f;
+            if (solved)  glColor3f(0.1f, on ? 0.9f : 0.4f, 0.2f);
+            else         glColor3f(on ? 0.9f : 0.35f, on ? 0.15f : 0.08f, 0.1f);
+            boxAt(px, py, fz, 0.10f, 0.08f, 0.024f);
+        }
+    }
+    // A long status bar: red (power failed) -> green (restored).
+    if (solved) glColor3f(0.15f, 0.9f, 0.3f);
+    else        glColor3f(0.8f * (0.6f + 0.4f * std::sin(time * 3.0f)), 0.05f, 0.05f);
+    boxAt(cx, 1.15f, fz, 0.9f, 0.05f, 0.024f);
+    endEmissive();
+
+    drawBeacon(cx, b.max.y + 0.04f, (b.min.z + b.max.z) * 0.5f, solved, time);
+}
+
+static void drawPipes(const Room& room) {
+    const Vec3 a = room.bounds.min, b = room.bounds.max;
+    const float o = 0.12f;                                   // how far pipes sit in front of the wall
+
+    // Grey-blue pipes along the north and east walls, a yellow gas pipe on the west wall.
+    glColor3f(0.36f, 0.42f, 0.48f);
+    pipeAlongX(a.x + 0.1f, 2.50f, a.z + o, b.x - a.x - 0.2f, 0.08f);
+    pipeAlongX(a.x + 0.1f, 2.20f, a.z + o, b.x - a.x - 0.2f, 0.05f);
+    pipeAlongZ(b.x - o, 2.55f, a.z + 0.1f, b.z - a.z - 0.2f, 0.07f);
+    pipeAlongY(a.x + o, a.y, a.z + o, b.y - a.y, 0.07f);     // vertical pipe, north-west corner
+    pipeAlongY(b.x - o, a.y, a.z + o, b.y - a.y, 0.07f);     // vertical pipe, north-east corner
+
+    glColor3f(0.78f, 0.66f, 0.12f);
+    pipeAlongZ(a.x + o, 2.40f, a.z + 0.1f, b.z - a.z - 0.2f, 0.06f);
+
+    // Brackets that hold the north pipes to the wall.
+    glColor3f(0.15f, 0.16f, 0.18f);
+    for (float x = a.x + 1.0f; x < b.x; x += 2.5f)
+        boxAt(x, 2.35f, a.z + 0.05f, 0.08f, 0.5f, 0.1f);
+}
+
+// Ceiling fan: a small object hierarchy. Rod and motor hang from the ceiling;
+// the hub and 4 blades turn together about the vertical axis.
+static void drawCeilingFan(const Room& room, float time) {
+    const float fx = -1.5f, fz = 0.0f;                       // clear of the lamp at the ceiling centre
+    const float ceil = room.bounds.max.y;
+
+    glColor3f(0.15f, 0.15f, 0.17f);
+    pipeAlongY(fx, ceil - 0.25f, fz, 0.25f, 0.02f);          // rod
+    pipeAlongY(fx, ceil - 0.37f, fz, 0.12f, 0.11f);          // motor housing
+
+    glPushMatrix();
+    glTranslatef(fx, ceil - 0.37f, fz);                      // 1) go to the motor
+    glRotatef(time * 220.0f, 0, 1, 0);                       // 2) everything below spins with the motor
+    glColor3f(0.10f, 0.10f, 0.12f);
+    pipeAlongY(0.0f, -0.04f, 0.0f, 0.04f, 0.09f);            // hub
+    glColor3f(0.40f, 0.28f, 0.16f);
+    for (int i = 0; i < 4; ++i) {
+        glPushMatrix();
+        glRotatef(90.0f * i, 0, 1, 0);                       // 3) point blade i in its own direction
+        glTranslatef(0.40f, -0.03f, 0.0f);                   // 4) move it out from the hub
+        glRotatef(12.0f, 1, 0, 0);                           // 5) tilt (pitch) the blade like a real fan
+        boxAt(0.0f, 0.0f, 0.0f, 0.62f, 0.015f, 0.16f);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
+void drawLabProps(const Level& level, bool solved, float time) {
+    for (const Prop& p : level.props) {
+        switch (p.kind) {
+            case PropKind::Desk:         drawDesk(p.box, time);               break;
+            case PropKind::Crate:        drawCrate(p.box);                    break;
+            case PropKind::ControlPanel: drawControlPanel(p.box, solved, time); break;
+        }
+    }
+    drawPipes(level.room);
+    drawCeilingFan(level.room, time);
+
+    // Exit markers inside the alcove (hidden behind the door until it opens):
+    // a glowing green strip on the floor and a sign on the end wall.
+    const Box& z = level.exitZone;
+    beginEmissive();
+    glColor3f(0.1f, 0.8f, 0.3f);
+    drawBox({ z.min.x, 0.0f, z.min.z }, { z.max.x, 0.01f, z.max.z });
+    boxAt((z.min.x + z.max.x) * 0.5f, 2.1f, level.room.bounds.max.z - 0.02f, 0.9f, 0.18f, 0.03f);
+    endEmissive();
 }

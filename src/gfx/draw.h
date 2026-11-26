@@ -21,3 +21,9 @@ void drawCylinder(float radius, float height, int slices, bool caps = true);
 
 // Flat disc in the XZ plane at y = 0, facing +Y (rotate it to face elsewhere).
 void drawDisc(float radius, int slices);
+
+// Flat ring (disc with a hole) in the XZ plane at y = 0, facing +Y.
+void drawRing(float innerRadius, float outerRadius, int slices);
+
+// Upper half of a sphere (a dome) standing on y = 0, normals pointing outwards.
+void drawDome(float radius, int slices, int stacks);

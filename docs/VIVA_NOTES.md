@@ -61,3 +61,13 @@ Short explanations per module, added after each step.
 - **Per-vertex lighting:** colours are computed only at vertices and interpolated (Gouraud shading). That is why the walls are cut into 0.5 m cells: with a 4-corner wall the spot would be invisible.
 - **Room light (LIGHT1):** positional light at the ceiling, with cutoff 180° (no cone). Its intensity is multiplied by `smoothstep(progress)`, so it fades in smoothly instead of popping on.
 - At most 2 lights are used (fast, and enough).
+
+## Step 7 - Props and models (src/gfx/props.cpp, draw.cpp)
+
+- **Everything is modelled from primitives** (boxes, cylinders, discs, rings, domes) built with `glBegin/glEnd`. No model files, no textures (geometric modelling, Unit V).
+- **Object hierarchy (nested transformations):** the mirror is `glTranslatef` to its stand, then `glRotatef(yaw, 0,1,0)`, then its parts are drawn in local coordinates, so the whole mirror turns as one object. Order matters: rotate first and it would swing around the world origin instead of its own centre.
+- **Ceiling fan hierarchy:** translate to the motor → rotate by the fan angle (everything below spins) → for each blade: rotate 90°·i, translate out from the hub, tilt 12°, draw. `glPushMatrix/glPopMatrix` keep each blade's transform from leaking into the next one.
+- **Emissive parts (laser lens, sensor ring, monitor, beacon):** lighting is switched off so they show their own colour and glow even in a dark room. `glPushAttrib/glPopAttrib` restores the previous state.
+- **Mirror front/back:** the glass is on the local +Z side and recessed behind the frame; the back is a dark plate. This matches the maths: only the side the normal points to reflects.
+- **Props are data** (`Level::props`): the same boxes are used for collision and for drawing. Test 10 proves furniture never sits on the solution beam.
+- **Dome normals:** for a sphere the normal at a point is the direction from the centre to that point, which gives smooth shading.
