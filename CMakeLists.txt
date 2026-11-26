@@ -46,9 +46,15 @@ endfunction()
 
 # ---------------------------------------------------------------------------
 # game_core: pure logic (laser maths, collision, levels). NO OpenGL here,
-# so it can be unit tested. Sources are added in Step 2.
+# so it can be unit tested.
 # ---------------------------------------------------------------------------
-# (added in Step 2)
+add_library(game_core STATIC
+    src/core/collision.cpp
+    src/core/laser.cpp
+    src/core/levels.cpp
+)
+target_include_directories(game_core PUBLIC src)
+set_project_warnings(game_core)
 
 # ---------------------------------------------------------------------------
 # The game executable
@@ -57,7 +63,7 @@ add_executable(laser_escape
     src/main.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)
-target_link_libraries(laser_escape PRIVATE glfw OpenGL::GL)
+target_link_libraries(laser_escape PRIVATE game_core glfw OpenGL::GL)
 set_project_warnings(laser_escape)
 
 # Copy assets/ next to the executable after every build, so sounds are found
@@ -69,6 +75,10 @@ add_custom_command(TARGET laser_escape POST_BUILD
 )
 
 # ---------------------------------------------------------------------------
-# Tests (ctest). The test executable is added in Step 2.
+# Tests (ctest). Links only game_core: no window, no OpenGL needed.
 # ---------------------------------------------------------------------------
 enable_testing()
+add_executable(test_laser tests/test_laser.cpp)
+target_link_libraries(test_laser PRIVATE game_core)
+set_project_warnings(test_laser)
+add_test(NAME laser_tests COMMAND test_laser)

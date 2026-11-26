@@ -1,0 +1,66 @@
+// collision.cpp - 2D ray intersection helpers. See collision.h.
+#include "collision.h"
+#include <algorithm>
+#include <limits>
+
+// Small distance used to ignore hits at (almost) the ray start, so a beam
+// leaving a surface does not immediately hit that same surface again.
+static const float EPS_T = 1e-4f;
+
+// Ray P + t*d  vs  segment A + u*e  (e = B - A, u in [0,1]).
+// Set them equal and rearrange:   t d - u e = A - P   (call A - P "AP").
+// Cross both sides with e (cross(e,e) = 0):  t cross(d,e)  = cross(AP,e)  ->  t = cross(AP,e) / cross(d,e)
+// Cross both sides with d (cross(d,d) = 0): -u cross(e,d)  = cross(AP,d)  ->  u = cross(AP,d) / cross(d,e)
+// (using cross(e,d) = -cross(d,e)). If cross(d,e) = 0 the ray and segment are parallel.
+bool raySegment(Vec2 P, Vec2 d, Vec2 A, Vec2 B, float& t) {
+    Vec2 e = B - A;
+    float denom = cross2(d, e);
+    if (std::fabs(denom) < 1e-6f) return false;     // ray parallel to the segment
+    Vec2 AP = A - P;
+    t       = cross2(AP, e) / denom;
+    float u = cross2(AP, d) / denom;
+    return t > EPS_T && u >= 0.0f && u <= 1.0f;    // in front of us, and between A and B
+}
+
+// Slab method: a box is the overlap of two "slabs" (x between lo and hi, and
+// z between lo and hi). For each slab find the t where the ray enters and
+// leaves it; the ray is inside the box between the LATEST entry and the
+// EARLIEST exit. If latest entry > earliest exit, the ray misses.
+bool raySlab2D(Vec2 P, Vec2 d, Vec2 bmin, Vec2 bmax, float& tEnter, float& tExit) {
+    float t0 = -std::numeric_limits<float>::infinity();
+    float t1 =  std::numeric_limits<float>::infinity();
+    for (int axis = 0; axis < 2; ++axis) {
+        float p  = (axis == 0) ? P.x    : P.y;
+        float dd = (axis == 0) ? d.x    : d.y;
+        float lo = (axis == 0) ? bmin.x : bmin.y;
+        float hi = (axis == 0) ? bmax.x : bmax.y;
+        if (std::fabs(dd) < 1e-8f) {
+            // Ray parallel to this slab: it is either always inside it or never.
+            if (p < lo || p > hi) return false;
+        } else {
+            float ta = (lo - p) / dd;
+            float tb = (hi - p) / dd;
+            if (ta > tb) std::swap(ta, tb);
+            t0 = std::max(t0, ta);
+            t1 = std::min(t1, tb);
+            if (t0 > t1) return false;
+        }
+    }
+    tEnter = t0;
+    tExit  = t1;
+    return true;
+}
+
+// Circle: |P + t d - C|^2 = r^2. With m = P - C and |d| = 1 this becomes
+// t^2 + 2 (m.d) t + (m.m - r^2) = 0, i.e. t = -b +- sqrt(b^2 - c).
+bool rayCircle(Vec2 P, Vec2 d, Vec2 C, float r, float& t) {
+    Vec2 m = P - C;
+    float b = dot(m, d);
+    float c = dot(m, m) - r * r;
+    float disc = b * b - c;
+    if (disc < 0.0f) return false;                  // the line misses the circle
+    float s = std::sqrt(disc);
+    t = -b - s;                                     // nearer intersection
+    if (t < EPS_T) t = -b + s;                      // we start inside: use the far one
+    return t > EPS_T;
+}

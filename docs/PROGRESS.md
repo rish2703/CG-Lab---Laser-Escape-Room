@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 1 - Skeleton and smoke test (waiting for the student to confirm the window)
-**Next step:** 2 - Laser tracing and tests
+**Current step:** 2 - Laser tracing and tests (done, waiting for the student to confirm)
+**Next step:** 3 - Math, view and drawing helpers
 
 ## Machine
 
@@ -13,7 +13,12 @@
 
 - VS 2026 Build Tools are used instead of the 2022 version named in the plan (already installed, works the same).
 - Dual-GPU laptop: the game runs on the **Intel UHD GPU** (OpenGL 4.6). The student says the NVIDIA GPU does not work on this machine, so we do not request it (no `NvOptimusEnablement` export).
-- Git push is postponed to the end of the project; the GitHub account for it is `rish2703`.
+- Git push is postponed to the end of the project; the GitHub account for it is `rish2703`. No remote exists yet.
+- `Vec2.y` holds the **world Z** coordinate (laser maths is 2D in XZ). Helpers `toXZ` / `fromXZ` convert.
+- The 2D ray helpers (`raySegment`, `raySlab2D`, `rayCircle`) live in `core/collision.cpp`; `cross2` lives in `vec.h`.
+- Level data keeps the **start** yaw in `Level::mirrors[i].yawDeg` and the solution in `Level::solutionYawDeg`. The game will copy the mirrors; "reset" = copy them again.
+- `laserBlockers(level, doorClosed)` = obstacles + the door panel while closed.
+- Alcove side walls are 0.1 m thick: x in [-1.1, -1.0] and [1.0, 1.1], z in [4.0, 5.0]. Door panel is 2.4 m tall.
 
 ## Known issues
 
@@ -22,3 +27,5 @@
 ## Finished steps
 
 - Step 0: environment doctor - all tools present, nothing installed; MSVC + CMake + OpenGL test build ran.
+- Step 1: skeleton, CMake + GLFW 3.4, single headers downloaded, spinning triangle on Intel UHD (OpenGL 4.6). Confirmed by the student.
+- Step 2: `vec.h`, `types.h`, `collision.cpp` (ray helpers), `laser.cpp` (`traceLaser`), `levels.cpp` (Level 1), `tests/test_laser.cpp` - all 8 tests pass in Release.

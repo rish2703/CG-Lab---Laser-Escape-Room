@@ -8,6 +8,14 @@ Raw material for the project report and presentations.
 - C++17, Microsoft Visual C++ (VS 2026 Build Tools), CMake 4.3, Git
 - Libraries: GLFW 3.4, miniaudio 0.11.26, stb_easy_font 1.2 (see `CREDITS.md`)
 
+## Testing results
+
+- Step 2 unit tests (`ctest`, Release): 8/8 pass - reflection at 45°, back-face absorption, wall stop, obstacle block, sensor hit/miss, two-mirror chain, bounce cap, level solvability. Put the ctest output in the "Testing and results" chapter.
+
+## Algorithms for the design chapter
+
+- Laser tracing flowchart: PLAN.md section 9.4 (nearest-hit loop with reflection `r = d − 2(d·n)n`).
+
 ## Screenshots to take
 
 - [ ] Step 1: smoke-test window with the spinning triangle (optional, shows the toolchain works)

@@ -1,0 +1,31 @@
+// levels.h - level data (data-driven: adding a level = adding data in levels.cpp).
+#pragma once
+#include "types.h"
+#include <string>
+#include <vector>
+
+struct Level {
+    std::string name;
+    std::string hint;
+
+    Vec3  spawnPos;                       // player eye position at start
+    float spawnYawDeg = 0;                // 0 = looking north (-Z), +90 = east
+
+    Room    room;
+    Emitter emitter;
+    Sensor  sensor;
+
+    std::vector<Mirror> mirrors;          // yawDeg here = the START yaw
+    std::vector<float>  solutionYawDeg;   // one per mirror: a yaw set that solves the level
+
+    std::vector<Box> obstacles;           // pillars and alcove walls (block beam and player)
+    Door door;                            // its closedBox blocks the beam while closed
+    Box  exitZone;                        // walking into this finishes the level
+};
+
+// All levels, in play order.
+const std::vector<Level>& allLevels();
+
+// Boxes that block the laser right now: the level's obstacles, plus the door
+// panel while the door is still closed.
+std::vector<Box> laserBlockers(const Level& level, bool doorClosed);
