@@ -21,6 +21,8 @@ The player is inside a dark 3D room with a flashlight. A laser emitter is fixed 
 
 Story line (for the report and PPT): *"The lab's power has failed. Redirect the emergency laser to the sensor to restore power and unlock the exit."*
 
+**Application framing (the teacher wants a real-world application, course outcome CO4):** present the project as an **interactive optics trainer for school students**, delivered as an escape room. Students learn the law of reflection (angle of incidence = angle of reflection) by doing it. The same principle is used in periscopes, laser security alarms, solar mirror concentrators and optical/laser communication. This framing must be **visible in the product itself**, not only in the slides: see the physics readout and the real-world line on the title and ending screens in Step 14. Use the same wording in the PPT, report and poster (problem statement: students find optics abstract; our solution: a hands-on 3D trainer).
+
 ---
 
 ## 2. Academic context (why the project looks like this)
@@ -574,6 +576,7 @@ Steps are grouped into **tracks** (labels in brackets): **S** setup, **L** laser
 **Step 14: HUD and UX** (G)
 - Section 9.8: crosshair (changes colour on a targeted mirror), hint text, help overlay (H), pause screen.
 - **Title screen** (game name, one-paragraph story, "Click to start") shown before play, and the **ending screen** ("Power restored. You escaped!", press a key to restart).
+- **Application layer (about 1 hour):** (a) a **physics readout** that appears while a mirror is targeted and the beam is hitting it: "Angle of incidence = X°, angle of reflection = X°", where `incidence = acos(−dot(d, n))` using the beam direction `d` and the mirror normal `n` from the laser trace (store the hit info in the trace result); (b) the title screen says it is an optics trainer, and the ending screen shows one line on real-world uses ("The same principle is used in periscopes, laser alarms and optical communication"); (c) the H help overlay has a short "Law of reflection" explanation.
 - **Acceptance:** someone who has never seen the game can finish Level 1 from the on-screen hints alone.
 
 **Step 15: Polish and testing** (S)
