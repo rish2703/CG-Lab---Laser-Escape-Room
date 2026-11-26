@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 to L2-4 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** the build is feature complete (Steps 0 to 15 and Level 2). Sections 1 to 15 describe Phase 1 (tag `phase1`) as it was when written; where something changed later, the note in section 19 ("Final status") says so. Section 16 logs Steps 11 to 14, section 17 logs Level 2 (L2-1 to L2-5), section 18 logs Step 15, and section 19 gives the final state, test summary and what is still to do. Level 2 is documented in section 17.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -22,11 +22,11 @@ The player stands inside a dark 3D laboratory with a flashlight. A laser emitter
 |---|---|---|
 | Immersive | First-person view in a dark room, flashlight, walls and objects that block the player, lab props | Done |
 | Interactive | Aim at a mirror, turn it with Q / E, the laser updates live, the sensor reacts | Done |
-| Imaginative | Escape-room story and an optics-trainer purpose | Story in place; title and ending screens in Phase 2 |
+| Imaginative | Escape-room story and an optics-trainer purpose | Done: title, level select, ending screens |
 | Modelling of 3D objects | Room, pillar, mirrors, emitter, sensor, door and alcove, desk with monitor, crates, pipes, control panel, ceiling fan, warning beacon, all built in code from primitives | Done |
 | Animation and 3D transformations | Mirror rotation, spinning ceiling fan and beacon (nested transformations), pulsing beam, sensor glow, room-light fade; door slide planned | Mostly done |
 | A light source | Flashlight spotlight, ceiling room light, emissive beam, sensor ring, lens, monitor, beacon | Done |
-| Sound (optional) | Planned for Phase 2 (miniaudio) | Phase 2 |
+| Sound (optional) | Nine generated sounds played with miniaudio | Done |
 
 **Team note:** the rule says teams of 2; this project is built by one student, and the scope was sized for one person.
 
@@ -279,7 +279,7 @@ Wide `GL_LINES` are unreliable in legacy OpenGL, so each segment is drawn as a *
 
 ## 8. Testing
 
-Four test programs run with `ctest`; all pass in Release. They use an always-on `CHECK` macro instead of `assert`, which is removed in Release builds. Together they contain well over 100 individual checks.
+Eight test programs run with `ctest` (the table lists the first six; `test_level2` and `test_layout` are described in sections 17.1 and 17.4); all pass in Release. They use an always-on `CHECK` macro instead of `assert`, which is removed in Release builds. Together they contain well over 100 individual checks.
 
 | Program | What it verifies |
 |---|---|
@@ -294,7 +294,7 @@ Four test programs run with `ctest`; all pass in Release. They use an always-on 
 
 **Manual checks done by the student after each step:** spinning triangle (Step 1); orbiting lit test scene (3); look and walk (4); room, walls, pillar, sliding (5); dark room with flashlight, F and L keys (6); all props in place (7); beam, F3 and F4, steering the beam to the sensor by hand (8, 9).
 
-**Not yet verified:** frame rate on the Intel GPU (F3 shows it), fullscreen and resize behaviour, long play sessions. These belong to Step 15.
+**Not yet verified by a human:** frame rate on the Intel GPU (F3 shows it), full screen on the student's monitor and long play sessions; see section 19.
 
 ## 9. Problems met and how they were solved
 
@@ -361,7 +361,7 @@ One commit per step, in the student's wording (oldest first):
 | 665eb43 | beam runs on to the sensor, skip drawing when minimised |
 | 06846c7 | phase 1 notes, diagrams and readme (tagged `phase1`) |
 
-## 14. Current limitations and Phase 2 plan
+## 14. Current limitations and Phase 2 plan (historical: written at the end of Phase 1; everything listed here was built later, see section 19)
 
 **Not yet in the game:**
 - the sensor does not latch and does not open the door (the door is drawn closed and blocks the player and the beam)
@@ -717,3 +717,28 @@ CaseIntro  (mirrors at the case's start poses, turret swings, laser OFF, termina
 - **Frame rate:** the delta time is clamped to 0.05 s and vsync is on; F3 shows the measured FPS. I could not measure it on a screen myself, so the student should note the F3 value in the report.
 - **Clean clone:** `git clone` into a new folder, configure, build in Release, 8 of 8 tests pass, and the executable starts on the Intel UHD GPU with audio ready.
 - **Not verified by me:** three full human play-throughs of both levels.
+
+## 19. Final status (end of Step 16, documentation part)
+
+**What the game is now.** A first-person OpenGL (fixed-function, C++17, GLFW, miniaudio, stb_easy_font) optics trainer with two levels, started from a title screen with two level buttons.
+
+| | Level 1 "Emergency Power" | Level 2 "Recalibration" |
+|---|---|---|
+| Idea | One laser, two turnable mirrors, one sensor; the pillar blocks the straight path | A beam splitter divides the beam; two sliding, turnable mirrors must light two network nodes at the same time |
+| Controls used | W A S D, mouse, Q / E, F, R, P, H | the same plus Z / C (slide) and T (terminal question) |
+| Win | Sensor lit, door opens, walk into the exit | Three cases, each: answer the terminal question, light both nodes for 0.5 s; after case 3 the door opens |
+| Room | Emergency lab: desk, crates, control panel, ceiling fan, beacon | Network lab: server racks with blinking LEDs, workbench with monitors, optical table, cable trays, turret emitter |
+
+**Where Level 2 is documented:** 17.1 beam splitter and ray stack, 17.2 sliding mirrors and turret, 17.3 case flow and terminal question, 17.4 room dressing and layout test, 17.5 tuning and play-throughs.
+
+**Later changes to Phase 1 text.** (a) Level 1's pillar is z 2.7 to 3.3, not 2.5 to 3.5 (section 10 and 16). (b) `traceLaser` is now a ray stack that supports a beam splitter and several sensors (17.1). (c) Mirrors may have rails (17.2). (d) The title screen has level buttons (17.3). (e) F11 toggles full screen (18).
+
+**Tests.** 8 test programs, all passing in Release: `test_laser`, `test_collision`, `test_interaction`, `test_camera`, `test_effects`, `test_game`, `test_level2`, `test_layout`. They include an exhaustive Level 2 solver (72 yaws x 21 rail positions per mirror), a shortcut audit, a furniture-reachability flood fill and scripted play-throughs of both levels. A clean clone builds and passes them.
+
+**Known limitation (kept on purpose).** Level 1 can be solved with the first mirror alone at about -160 degrees; 72 of 5,184 mirror combinations skip a mirror. The student accepted this for Level 1; Level 2 is audited so that no single mirror lights both nodes.
+
+**Honest list of what is not verified.** Frame rate (read with F3), full screen on the student's monitor, the feel of the controls and the loudness of the sounds, and three human play-throughs of each level. The author of this log cannot see the window or hear audio.
+
+**Development history, continued** (one commit per step, oldest first): 7230ad3 implementation report; f8d2865 game states, door and win flow; b3501a0 start-up flicker and mirror sparks; 759ad4b sound effects with miniaudio; db90741 help screen, physics readout and polished screens; 140f1e3 shortcut audit test; 863eb26 beam splitter trace, multi-sensor and Level 2 solver; 706c27a swapped mirror solutions accepted; dd1cd61 sliding mirrors, turret and translucent beam splitter; c5f0bf5 Level 2 case flow, terminal question and level select; 146e797 simpler level buttons; 204c4b7 Level 2 network lab dressing, status panel and layout test; 3420ef1 thinner Level 1 pillar; d645708 tuning checks and play-through tests; a4d4c67 F11 full screen; 9822896 Step 15 notes. Tags: `phase1`, `level1-complete`, `level2`.
+
+**Still to do (agreed to be done later):** viva notes review and practice, project report, presentation, poster, demo video, final `CREDITS.md` check, tag `final`.
