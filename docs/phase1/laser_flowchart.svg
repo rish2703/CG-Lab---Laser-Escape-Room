@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+  <rect width="900" height="760" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#1a202c">Laser tracing algorithm (traceLaser)</text>
+  <text x="450" y="56" text-anchor="middle" font-size="13" fill="#4a5568">2D in the XZ plane, beam at constant height. Runs every frame.</text>
+
+  <!-- start -->
+  <rect x="300" y="80" width="300" height="44" rx="22" fill="#2b6cb0"/>
+  <text x="450" y="108" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Start: sensor.hit = false</text>
+
+  <!-- init -->
+  <rect x="250" y="150" width="400" height="56" rx="8" fill="#edf2f7" stroke="#718096"/>
+  <text x="450" y="174" text-anchor="middle" font-size="14" fill="#1a202c">P = emitter position, d = emitter direction</text>
+  <text x="450" y="194" text-anchor="middle" font-size="14" fill="#1a202c">ignore = none, bounce = 0</text>
+
+  <!-- find nearest -->
+  <rect x="190" y="236" width="520" height="92" rx="8" fill="#edf2f7" stroke="#718096"/>
+  <text x="450" y="260" text-anchor="middle" font-size="14" font-weight="700" fill="#1a202c">Find the NEAREST hit along P + t d</text>
+  <text x="450" y="282" text-anchor="middle" font-size="13" fill="#2d3748">mirrors (ray vs segment, skip 'ignore')  |  obstacles and closed door (slab)</text>
+  <text x="450" y="302" text-anchor="middle" font-size="13" fill="#2d3748">room walls (exit of the room box)  |  sensor (ray vs circle)</text>
+  <text x="450" y="320" text-anchor="middle" font-size="12" fill="#718096">smallest t wins</text>
+
+  <!-- record -->
+  <rect x="250" y="358" width="400" height="44" rx="8" fill="#edf2f7" stroke="#718096"/>
+  <text x="450" y="386" text-anchor="middle" font-size="14" fill="#1a202c">Save segment  P  to  P + t d</text>
+
+  <!-- decision mirror front -->
+  <polygon points="450,430 640,484 450,538 260,484" fill="#fefcbf" stroke="#b7791f" stroke-width="2"/>
+  <text x="450" y="480" text-anchor="middle" font-size="14" font-weight="700" fill="#1a202c">Hit the FRONT of a mirror?</text>
+  <text x="450" y="500" text-anchor="middle" font-size="12" fill="#744210">d . n &lt; 0</text>
+
+  <!-- yes branch -->
+  <rect x="660" y="458" width="220" height="104" rx="8" fill="#c6f6d5" stroke="#2f855a"/>
+  <text x="770" y="482" text-anchor="middle" font-size="13" font-weight="700" fill="#1a202c">Reflect</text>
+  <text x="770" y="502" text-anchor="middle" font-size="13" fill="#22543d">d = d - 2 (d . n) n</text>
+  <text x="770" y="522" text-anchor="middle" font-size="13" fill="#22543d">P = hit point</text>
+  <text x="770" y="542" text-anchor="middle" font-size="13" fill="#22543d">ignore = mirror, bounce + 1</text>
+  <text x="652" y="474" text-anchor="middle" font-size="12" font-weight="700" fill="#2f855a">yes</text>
+
+  <!-- loop back decision -->
+  <polygon points="770,600 860,630 770,660 680,630" fill="#fefcbf" stroke="#b7791f" stroke-width="2"/>
+  <text x="770" y="628" text-anchor="middle" font-size="12" font-weight="700" fill="#1a202c">bounce</text>
+  <text x="770" y="644" text-anchor="middle" font-size="12" font-weight="700" fill="#1a202c">&lt;= max?</text>
+
+  <!-- no branch: sensor? -->
+  <polygon points="450,570 570,610 450,650 330,610" fill="#fefcbf" stroke="#b7791f" stroke-width="2"/>
+  <text x="450" y="608" text-anchor="middle" font-size="13" font-weight="700" fill="#1a202c">Hit the sensor?</text>
+  <text x="333" y="560" text-anchor="middle" font-size="12" font-weight="700" fill="#c53030">no (back of mirror,</text>
+  <text x="333" y="574" text-anchor="middle" font-size="12" font-weight="700" fill="#c53030">wall or obstacle)</text>
+
+  <rect x="140" y="590" width="170" height="40" rx="8" fill="#c6f6d5" stroke="#2f855a"/>
+  <text x="225" y="615" text-anchor="middle" font-size="13" font-weight="700" fill="#1a202c">sensor.hit = true</text>
+  <text x="322" y="604" text-anchor="middle" font-size="12" font-weight="700" fill="#2f855a">yes</text>
+
+  <rect x="300" y="690" width="300" height="44" rx="22" fill="#2b6cb0"/>
+  <text x="450" y="718" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">End: return the list of segments</text>
+
+  <!-- arrows main flow -->
+  <line x1="450" y1="124" x2="450" y2="148" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="450" y1="206" x2="450" y2="234" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="450" y1="328" x2="450" y2="356" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="450" y1="402" x2="450" y2="428" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="640" y1="484" x2="658" y2="484" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="770" y1="562" x2="770" y2="598" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <!-- loop back to find nearest -->
+  <polyline points="860,630 885,630 885,282 712,282" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <text x="873" y="380" text-anchor="middle" font-size="12" font-weight="700" fill="#2f855a" transform="rotate(-90 873 380)">yes: trace the next piece</text>
+  <!-- bounce exceeded -> end -->
+  <polyline points="770,660 770,712 602,712" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <text x="780" y="690" font-size="12" font-weight="700" fill="#c53030">no</text>
+  <!-- not mirror front -> sensor? -->
+  <polyline points="450,538 450,568" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <text x="462" y="556" font-size="12" font-weight="700" fill="#c53030">no</text>
+  <!-- sensor yes -->
+  <line x1="330" y1="610" x2="312" y2="610" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <polyline points="225,630 225,712 298,712" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <!-- sensor no -->
+  <polyline points="450,650 450,688" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#a)"/>
+  <text x="462" y="672" font-size="12" font-weight="700" fill="#c53030">no</text>
+</svg>

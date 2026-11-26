@@ -32,16 +32,14 @@ ctest --test-dir build -C Release --output-on-failure
 |---|---|
 | Mouse | Look around |
 | W A S D | Move |
-| Q / E | Rotate the mirror under the crosshair (5° per tap) |
+| Q / E | Rotate the mirror under the crosshair by 5° (hold to repeat) |
 | Left click | Capture the mouse again after Esc |
 | F | Toggle flashlight |
-| R | Reset level |
-| P | Pause |
-| H | Help overlay |
+| R | Reset the mirrors |
 | F3 / F4 | Debug overlay / debug drawing |
 | Esc | Release the mouse; press again to quit |
 
-*(Most controls are added during development; see `docs/PROGRESS.md`.)*
+*(Pause, help overlay, the door, sound and the title and ending screens come in Phase 2; see `docs/PROGRESS.md`. L fades the room light and is a temporary test key.)*
 
 ## Project layout
 

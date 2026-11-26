@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 9 - Mirror targeting and rotation (done, waiting for the student to confirm)
-**Next step:** 10 - Phase 1 integration and demo
+**Current step:** 10 - Phase 1 integration and demo (done, commit tagged `phase1`, waiting for the student to confirm)
+**Next step:** 11 - Game state, level flow and screens (Phase 2)
 
 ## Machine
 
@@ -53,9 +53,14 @@
 - Crosshair and the targeting hint are in `ui/hud.cpp` (`hudCrosshair`, `hudTextCentered`); the final HUD (help overlay, pause, title/ending screens) is Step 14.
 - `wrapYawDeg()` is in `core/types.h` (test 11). Sensor glows when hit, but there is no latch yet (Step 11).
 
+- Step 10 fixes: the drawn beam now runs on to the sensor face (the trace still stops at the 0.4 m hit circle, tests unchanged; `drawLaser` got a `sensorPos` argument); a minimised window skips drawing instead of building an invalid projection.
+- Phase 1 material is in `docs/phase1/` (architecture.svg, laser_flowchart.svg, PHASE1_NOTES.md with slides, demo script, screenshot checklist). The student still has to take the screenshots and record the backup video.
+- Tag `phase1` is local; the student pushes it with `git push origin phase1` when ready.
+
 ## Known issues
 
-- None yet.
+- The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
+- Not verified by the student yet: window resize and fullscreen behaviour (Step 15).
 
 ## Finished steps
 
@@ -69,3 +74,4 @@
 - Step 7: proper mirrors, emitter, sensor, door bands, lab dressing (desk+monitor, crates, control panel+beacon, pipes, ceiling fan, exit markers), new draw shapes (ring, dome), test 10.
 - Step 8: live laser beam rendering, mirror-hit/lens/sensor glows, HUD text, F3 overlay, F4 debug drawing, temporary mirror keys, test 11.
 - Step 9: mirror targeting (picking in local space), Q/E rotation with hold-to-repeat, highlight, crosshair; new `test_interaction` (4 test programs pass).
+- Step 10: integration review, beam-to-sensor fix, minimised-window guard, clean-clone build and all 4 test programs pass, Phase 1 diagrams and notes, tag `phase1`.
