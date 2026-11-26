@@ -9,6 +9,10 @@ Output: assets/sounds/*.wav   (22,050 Hz, mono, 16-bit)
   mirror_click.wav   0.05 s one-shot       short noise click
   door_slide.wav     1.8 s  one-shot       rumble and filtered noise, fades in and out
   success_chime.wav  1.2 s  one-shot       C5, E5, G5 arpeggio with decay
+  slide.wav          0.18 s one-shot       a mirror gliding one step along its rail (Level 2)
+  terminal_open.wav  0.14 s one-shot       two quick blips when the terminal opens
+  terminal_wrong.wav 0.30 s one-shot       low buzzer for a wrong answer
+  power_up.wav       0.9 s  one-shot       rising sweep and a crackle: the laser powers on
 
 SEAMLESS LOOPS: a loop sounds clean when the last sample flows into the first one.
 Every sine used in a loop has a WHOLE number of cycles in the loop length
@@ -120,9 +124,73 @@ def success_chime():
     return normalise(out, 0.7)
 
 
+def slide():
+    # 0.18 s: a short low rumble (filtered noise + 90 Hz) that fades in and out: a carriage rolling one step.
+    rng = random.Random(3)
+    n = count(0.18)
+    out = []
+    low = 0.0
+    for i in range(n):
+        t = i / RATE
+        low += 0.12 * ((rng.random() * 2.0 - 1.0) - low)
+        env = min(1.0, t / 0.02) * min(1.0, (0.18 - t) / 0.05)
+        out.append(env * (0.9 * low + 0.25 * sine(90, t)))
+    return normalise(out, 0.5)
+
+
+def terminal_open():
+    # 0.14 s: two short blips (880 Hz then 1320 Hz), each with a quick attack and decay.
+    n = count(0.14)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        s = 0.0
+        for freq, start in ((880.0, 0.0), (1320.0, 0.06)):
+            tt = t - start
+            if tt >= 0.0:
+                s += min(1.0, tt / 0.004) * math.exp(-tt / 0.025) * sine(freq, tt)
+        out.append(s * min(1.0, (0.14 - t) / 0.02))
+    return normalise(out, 0.5)
+
+
+def terminal_wrong():
+    # 0.30 s: a low buzzer (140 Hz with strong odd harmonics, like a square wave) that fades away.
+    n = count(0.30)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        tone = sine(140, t) + 0.5 * sine(420, t) + 0.3 * sine(700, t)
+        env = min(1.0, t / 0.01) * math.exp(-t / 0.18) * min(1.0, (0.30 - t) / 0.05)
+        out.append(env * tone)
+    return normalise(out, 0.55)
+
+
+def power_up():
+    # 0.9 s: a sine that sweeps upwards from 200 Hz to 900 Hz, then a short electric crackle at the end.
+    rng = random.Random(4)
+    n = count(0.9)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / RATE
+        freq = 200.0 + 700.0 * (t / 0.9) ** 2                    # accelerating sweep
+        phase += 2.0 * math.pi * freq / RATE                      # integrate the frequency to get a clean phase
+        env = min(1.0, t / 0.03) * min(1.0, (0.9 - t) / 0.15)
+        tone = math.sin(phase) + 0.3 * math.sin(2.0 * phase)
+        crackle = 0.0
+        if t > 0.62 and rng.random() < 0.06:                      # random clicks late in the sound
+            crackle = (rng.random() * 2.0 - 1.0) * 1.5
+        out.append(env * tone + crackle * min(1.0, (0.9 - t) / 0.1))
+    return normalise(out, 0.6)
+
+
 if __name__ == "__main__":
     write_wav("ambient.wav", ambient())
     write_wav("laser_hum.wav", laser_hum())
     write_wav("mirror_click.wav", mirror_click())
     write_wav("door_slide.wav", door_slide())
     write_wav("success_chime.wav", success_chime())
+    write_wav("slide.wav", slide())
+    write_wav("terminal_open.wav", terminal_open())
+    write_wav("terminal_wrong.wav", terminal_wrong())
+    write_wav("power_up.wav", power_up())

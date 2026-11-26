@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** L2-2 - Sliding mirrors and the turret (done, waiting for the student to confirm)
-**Next step:** L2-3 - Case flow and terminal (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
+**Current step:** L2-3 - Case flow, terminal and level select (done, waiting for the student to confirm)
+**Next step:** L2-4 - Room dressing and the Level 1 panel fix (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
 
 ## Machine
 
@@ -103,6 +103,17 @@
 - Verified visually (framebuffer capture, hook removed): Level 2 overview, case 1 solved (two beams, both nodes lit), turret aimed at -10 degrees in case 3, rail mirror targeted with its hint and readout.
 - Level 2 hint line in the HUD is still the plan's placeholder text; the real case flow (terminal, question, case intro, 0.5 s hold, door) is L2-3.
 
+- L2-3 play order: title screen (level select) -> Level 1 -> Level 2 -> ending -> Enter returns to the TITLE screen. Level 2 is now `allLevels()[1]`; `level2()` returns it. The `--level2` switch (start directly) still works; the temporary 1/2/3 case keys are GONE (1/2/3 now choose a level on the title screen and answer the terminal question).
+- Level select (the student's extra request, not in LEVEL2_PLAN.md): two buttons on the title screen, click or press 1 / 2; Enter or Space = Level 1; Level 1 leads on into Level 2. `Game::startGame(int)` (clamped), `Game::returnToTitle()`. Button positions come from the last drawn title layout (`titleButtonAt`); the mouse position is converted from window to framebuffer pixels.
+- Case flow (`game/game.cpp`): new states `CaseIntro`, `Question`, `CaseClear` (Level 2's "align" is the existing `Playing`). CaseIntro: laser OFF (`laserOn()`, beam and sensors cleared), mirrors at the case's start poses, turret swinging; mirrors can be adjusted. T near the terminal (within 1.8 m, `terminalNearby()`) -> Question (player frozen, no pause); 1/2/3 answer; right -> Playing (laser on, `PowerUp` sound); wrong -> message, retry, no penalty; T/Esc close. Playing: both nodes must stay lit 0.5 s WITHOUT a break (`HOLD_TIME`, `holdProgress()`; a flicker pass resets it) -> CaseClear (chime, mirrors locked, nodes stay lit, 1.6 s `CASE_CLEAR_TIME`) -> next case (CaseIntro). After case 3: `Solved` -> existing door sequence -> exit -> next level or ending. R: Level 1 and Level 2 after the final solve start over; during a case only the CURRENT case's mirrors reset (an answered question stays answered); R closes an open question; R is ignored during CaseClear. `GameEvents` gained `caseCleared`, `caseStarted`.
+- Question (`core/question.cpp`): incidence = real angle at the splitter, `incidenceAtSplitterDeg(level, case)` = round(acos(|d.n|)) = 45 / 35 / 55; options: the correct one plus two of {90-i, 2i, (i+1)/2, 180-i} (never equal to i, unique, in 1..179, top-up with i+-10, 20.. if fewer than two remain), seeded by the case number (`hash01`) so a case always gives the same question and the correct answer is not always option 1.
+- Terminal prop: `PropKind::Terminal` at (-4.7..-3.7, 3.3..3.9) (solid), `drawTerminals(level, powered, nearby, time)`: amber pulsing screen while waiting (faster when the player is near), steady green when powered. The turret lens is dark while the laser is off (`drawTurret(..., laserOn, ...)`).
+- HUD (`ui/screens.cpp`): `drawQuestionOverlay`, `drawLevel2Status` (Case n / 3, NODE A and NODE B in green when lit, a "hold steady" bar), level buttons on the title screen, bottom line follows the state ("Press T to use the terminal", "Node A is lit. Now light Node B too...", "Both nodes are lit. Hold steady!", "Case cleared! Recalibrating the turret..."), help overlay lists T and 1/2/3. `hudBar` helper. F3 overlay shows case and laser state and no longer indexes `solutionYawDeg` for Level 2 (it would have crashed).
+- Sounds (4 new, generated, checked): slide.wav (each slide step, replaces the click there), terminal_open.wav (T opens), terminal_wrong.wav, power_up.wav (correct answer). Chime for a cleared case. NOT added: a separate "splitter spark" sound (the power-up sweep with its crackle covers the moment the beam first hits the splitter).
+- Tests: `test_game` now plays Level 1 -> Level 2 -> ending through the real flow (terminal, wrong answer, hold, case clear, next case, door, exit), plus intro laser-off, hold interruption, R rules, level select and title return; `test_level2` gained C1 (furniture clear of every case's solution beam) and C2 (question validity for all incidence angles 1..89 and 10 seeds, real angles 45/35/55); `test_laser` tests 8, 10 and 12 skip levels with cases (those are covered in `test_level2`). 7 test programs pass.
+- Verified visually with a temporary framebuffer hook (removed): title with level buttons, terminal near with its prompt, question overlay, wrong-answer message, Node A lit status, case cleared. NOT verified by a human yet: hover highlight and clicking the buttons, audio timing of the four new sounds, the feel of the 0.5 s hold.
+- Windows header gotcha: `NEAR` is a macro (windef.h); do not use it as an identifier.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -128,3 +139,4 @@
 - Shortcut audit added (test 12 in `test_laser`), Level 1 shortcut documented and accepted; 6 test programs pass.
 - L2-1: ray-stack trace with beam splitter, several sensors, rails data, Level 2 data and cases, solver and shortcut audit tests (`test_level2`, 7 test programs pass).
 - L2-2: sliding rail mirrors (Z / C) with collision check, turret that swings between case aims, translucent beam splitter, rails and carriages, sensors on any wall, `--level2` development switch, new game and collision tests (7 test programs pass).
+- L2-3: Level 2 case flow (intro, terminal question, align, 0.5 s hold, clear, next case), question generator, terminal prop, Level 2 HUD, four new sounds, Level 1 -> Level 2 transition, and level select on the title screen (extra request); 7 test programs pass.

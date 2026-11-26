@@ -29,6 +29,9 @@ void hudPanel(float x, float y, float width, float height, float alpha);
 // drawn angleDeg away from the normal (that is the law: the two angles are equal).
 void hudReflectionDiagram(float cx, float cy, float radius, float angleDeg, float textScale);
 
+// A horizontal progress bar: a dark track with a coloured fill of `fraction` (0..1) of its width.
+void hudBar(float x, float y, float width, float height, float fraction, float r, float g, float b);
+
 // Darkens the whole screen with a black layer (alpha 0 = nothing, 1 = black).
 void hudDim(int width, int height, float alpha);
 

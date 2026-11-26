@@ -53,8 +53,7 @@ struct Level {
 // All levels, in play order.
 const std::vector<Level>& allLevels();
 
-// Level 2 "Recalibration". NOT part of allLevels() yet: the game flow for cases and the terminal
-// is built in step L2-3, and until then finishing Level 1 must still lead to the ending.
+// Level 2 "Recalibration" (the second entry of allLevels()).
 const Level& level2();
 
 // Number of cases of a level (1 for a level without cases).

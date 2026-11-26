@@ -47,3 +47,5 @@ Raw material for the project report and presentations.
 - Tests: new `test_level2` (splitter unit tests A1 to A9, solver, audit); `ctest` runs 7 test programs, all pass.
 - [ ] L2-2 screenshots (start the game with `--level2`): the turret with its beam, the translucent beam splitter with two beams, a rail mirror with its carriage, rail and tick marks, the HUD hint "Q / E: turn  Z / C: slide", and case 1 solved with both nodes green. Details in `docs/IMPLEMENTATION_REPORT.md` section 17.2.
 - Tests: `ctest` runs 7 test programs, all pass (new checks in `test_collision`, `test_interaction`, `test_game`).
+- [ ] L2-3 screenshots: the title screen with the two level buttons, the terminal with its prompt, the question overlay (and the wrong-answer message), the Level 2 HUD with Node A lit, a case cleared, and the turret in two different cases. Details in `docs/IMPLEMENTATION_REPORT.md` section 17.3.
+- Good report material: the reflection question is the teaching moment of Level 2 (law of reflection applied before the laser is powered); the 0.5 s hold time as a debounce; a full play-through of both levels as an automated test.

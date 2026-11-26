@@ -59,8 +59,11 @@ static Level makeLevel1() {
     return L;
 }
 
+static Level makeLevel2();                         // defined below
+
+// The play order: Level 1, then Level 2.
 const std::vector<Level>& allLevels() {
-    static const std::vector<Level> levels = { makeLevel1() };
+    static const std::vector<Level> levels = { makeLevel1(), makeLevel2() };
     return levels;
 }
 
@@ -126,10 +129,11 @@ static Level makeLevel2() {
     c3.solution = { {  45.0f, 0 }, { -130.0f,  4 }, { -50.0f, 19 } };
     L.cases = { c1, c2, c3 };
 
-    // Terminal desk in the south-west.
+    // Terminal in the south-west: walk within 1.8 m of its centre and press T. It is a solid console.
     L.hasTerminal = true;
     L.terminalPos = { -4.2f, 0.0f, 3.6f };
     L.terminalRadius = 1.8f;
+    L.props.push_back({ PropKind::Terminal, { { -4.7f, 0.0f, 3.3f }, { -3.7f, 1.1f, 3.9f } } });
 
     // Exit alcove on the south wall, same pattern as Level 1.
     L.obstacles.push_back({ { -1.1f, 0.0f, 4.0f }, { -1.0f, 3.0f, 5.0f } });   // west side wall
@@ -146,10 +150,7 @@ static Level makeLevel2() {
     return L;
 }
 
-const Level& level2() {
-    static const Level level = makeLevel2();
-    return level;
-}
+const Level& level2() { return allLevels()[1]; }
 
 int caseCount(const Level& level) {
     return level.cases.empty() ? 1 : (int)level.cases.size();

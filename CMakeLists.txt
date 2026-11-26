@@ -53,6 +53,7 @@ add_library(game_core STATIC
     src/core/effects.cpp
     src/core/laser.cpp
     src/core/levels.cpp
+    src/core/question.cpp
 )
 target_include_directories(game_core PUBLIC src)
 set_project_warnings(game_core)

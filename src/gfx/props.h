@@ -34,10 +34,15 @@ void drawEmitter(const Emitter& emitter, float time);
 
 // Freestanding turret (Level 2): fixed pedestal and a head turned to aimYawDeg (beam direction
 // (cos a, 0, sin a)), with a glowing lens at the end of its barrel.
-void drawTurret(const Emitter& emitter, float aimYawDeg, float time);
+// laserOn = false: the lens is dark (the laser is off until the terminal question is answered).
+void drawTurret(const Emitter& emitter, float aimYawDeg, bool laserOn, float time);
 
 // Sensor on a wall (any of the four): dark plate, glowing ring. Dim green until hit, then bright.
 void drawSensor(const Sensor& sensor, bool lit, float time);
+
+// The Level 2 terminal(s) of the level: a console whose screen pulses amber while it waits for the
+// question (faster when the player is within reach) and is steady green once the laser is powered.
+void drawTerminals(const Level& level, bool powered, bool playerNearby, float time);
 
 // Lab dressing: desk with monitor, crates, control panel with warning beacon,
 // wall pipes, ceiling fan, exit markers. `solved` turns the beacon and panel

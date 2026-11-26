@@ -156,3 +156,13 @@ Short explanations per module, added after each step.
 - **Collision check for sliding:** circle against box (closest point of the box to the circle centre) for the player, box against box (overlap on both axes) for stands; a move that would overlap is simply refused.
 - **Transparency:** the splitter's pane is drawn last with `alpha = 0.22` and `glDepthMask(GL_FALSE)`: it blends with what is behind it, and since it does not write depth it cannot wrongly hide the beam or anything drawn after it. Translucent objects must be drawn after the opaque ones.
 - **Same sensor code on four walls:** the sensor is modelled once, on an east wall, and rotated by 0, 90, 180 or -90 degrees about the vertical axis to sit on the other walls.
+
+## Level 2, step L2-3 - Case flow and the terminal question (src/game/game.cpp, src/core/question.cpp)
+
+- **A state machine per case:** CaseIntro, Question, Playing, CaseClear, then the next case; after the third the existing door states. Each frame `update` moves to the next state when its condition holds (answer correct, hold time reached, timer elapsed).
+- **Debouncing with a hold time:** the case clears only after BOTH nodes stay lit for 0.5 s; the timer resets when the beam leaves a node. Without it, a beam sweeping across a node while the turret swings would clear the case by accident.
+- **Question from the real geometry:** incidence = acos(|d . n|), where d is the beam direction (cos a, sin a) in the XZ plane and n the splitter normal. For aim 0 and splitter yaw 45 degrees: |d . n| = 0.707, so 45 degrees. The absolute value is used because the splitter works from both sides.
+- **Believable wrong answers:** 90 - i (the complement), 2i (double), i/2 (half) and 180 - i (the supplement) are the mistakes a student makes if they mix up the law of reflection with angles to the surface or with the angle between the beams.
+- **Repeatable pseudo-randomness:** a hash of the case number picks the distractors and where the correct option is shown; same input, same question.
+- **Level select:** two rectangles on the title screen; a click is converted from window pixels to framebuffer pixels (the framebuffer can be larger than the window on a scaled display) and tested against the rectangles (point in rectangle).
+- **Game logic stays separate from OpenGL:** the whole flow (including the terminal and the question) is in `game/` and `core/`, so a full play-through of both levels is a unit test.

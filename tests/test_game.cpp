@@ -1,4 +1,5 @@
-// test_game.cpp - the game state machine: solving, latching, door, exit, pause, reset.
+// test_game.cpp - the game state machine: solving, latching, door, exit, pause, reset, and the Level 2 case flow
+// (intro, terminal question, align, 0.5 s hold, case clear, next case).
 #include "game/game.h"
 #include <cstdio>
 
@@ -14,6 +15,49 @@ static int g_failures = 0;
 static bool near(float a, float b, float eps = 1e-3f) { return std::fabs(a - b) < eps; }
 static const Vec2 FAR_AWAY = { 2.0f, 0.0f };      // the spawn area, nowhere near the exit
 static const Vec2 L2_AWAY  = { 3.5f, 3.5f };      // Level 2: far from the rails and the mirrors (Level 1's spawn is close to M1's rail)
+
+static const Vec2 TERM_NEAR = { -3.4f, 3.0f };    // within 1.8 m of the Level 2 terminal at (-4.2, 3.6)
+
+// Level 2: walks to the terminal, answers the question correctly (the laser powers on) and steps away again.
+static void powerOn(Game& g) {
+    g.update(0.05f, TERM_NEAR);
+    CHECK(g.terminalNearby());
+    CHECK(g.openTerminal());
+    CHECK(g.answerQuestion(g.question().correctIndex) == 1);
+    g.update(0.05f, L2_AWAY);
+}
+
+// Level 2: turns and slides the two movable mirrors to the solution poses of case c.
+static void alignCase(Game& g, int c) {
+    g.update(0.05f, L2_AWAY);                             // the player stands out of the way
+    const LevelCase& lc = g.level().cases[c];
+    for (int m = 1; m <= 2; ++m) {
+        float target = lc.solution[m].yawDeg;
+        for (int guard = 0; guard < 80 && !near(g.mirrors()[m].yawDeg, target); ++guard)
+            g.turnMirror(m, wrapYawDeg(target - g.mirrors()[m].yawDeg) > 0 ? 5.0f : -5.0f);
+        for (int guard = 0; guard < 40 && g.mirrors()[m].slideStep != lc.solution[m].slideStep; ++guard)
+            g.slideMirror(m, g.mirrors()[m].slideStep < lc.solution[m].slideStep ? +1 : -1);
+    }
+}
+
+// Level 2 from the first case to the open door: terminal, align, hold, clear, next case, last case, door.
+static void playLevel2ToDoorOpen(Game& g) {
+    for (int c = 0; c < 3; ++c) {
+        CHECK(g.state() == GameState::CaseIntro && !g.laserOn() && g.caseIndex() == c);
+        for (int i = 0; i < 20; ++i) g.update(0.05f, L2_AWAY);                 // the turret finishes swinging
+        powerOn(g);
+        alignCase(g, c);
+        for (int i = 0; i < 60 && g.state() == GameState::Playing; ++i) g.update(0.05f, L2_AWAY);
+        if (c < 2) {
+            CHECK(g.state() == GameState::CaseClear);
+            for (int i = 0; i < 80 && g.state() == GameState::CaseClear; ++i) g.update(0.05f, L2_AWAY);
+        } else {
+            CHECK(g.state() == GameState::Solved && g.solved());
+        }
+    }
+    for (int i = 0; i < 200 && g.state() != GameState::DoorOpen; ++i) g.update(0.05f, L2_AWAY);
+    CHECK(g.state() == GameState::DoorOpen);
+}
 
 // Turn the mirrors in 5 degree steps until they show the level's solution angles.
 static void setSolution(Game& g) {
@@ -111,8 +155,13 @@ int main() {
         CHECK(h.state() == GameState::Solved);         // solved but the door has not moved yet
     }
     ev = g.update(0.05f, { 0.0f, 4.6f });              // g is in DoorOpen: walk into the exit
+    CHECK(ev.levelLoaded && !ev.levelComplete);        // finishing Level 1 leads on into Level 2
+    CHECK(g.levelIndex() == 1 && g.state() == GameState::CaseIntro && !g.laserOn());
+    CHECK(g.takeSpawnRequest());
+    playLevel2ToDoorOpen(g);                           // all three cases, then the door
+    ev = g.update(0.05f, { 0.0f, 4.6f });              // walk into Level 2's exit
     CHECK(ev.levelComplete);
-    CHECK(g.state() == GameState::LevelComplete);      // level 1 is the last level
+    CHECK(g.state() == GameState::LevelComplete);      // Level 2 is the last level
     CHECK(!g.interactive());
     CHECK(near(g.roomLight(), 1.0f));                  // the room stays lit on the ending screen
     CHECK(!g.turnMirror(0, 5.0f));
@@ -183,8 +232,10 @@ int main() {
     {
         Game h;
         h.startTestLevel(level2());
-        CHECK(h.state() == GameState::Playing && h.hasTurret() && h.caseIndex() == 0);
+        CHECK(h.state() == GameState::CaseIntro && h.hasTurret() && h.caseIndex() == 0 && !h.laserOn());
         CHECK(near(h.turretAimDeg(), 0.0f));
+        powerOn(h);
+        CHECK(h.state() == GameState::Playing && h.laserOn());
         h.update(0.05f, L2_AWAY);
         CHECK(!h.solved());
 
@@ -234,6 +285,7 @@ int main() {
             if (near(last, 10.0f)) reached = true;
         }
         CHECK(steady && reached);
+        powerOn(h);                                                       // (the laser is off in a new case until the question is answered)
         // the beam follows the turret: its first segment now points at +10 degrees
         Vec3 d = h.beam()[0].b - h.beam()[0].a;
         CHECK(near(degrees(std::atan2(d.z, d.x)), 10.0f, 0.1f));
@@ -256,7 +308,7 @@ int main() {
         // R restores the CURRENT case: mirrors back to its start poses, turret at its aim
         h.turnMirror(2, 10.0f);
         h.resetLevel();
-        CHECK(h.caseIndex() == 1 && near(h.turretAimDeg(), 10.0f));
+        CHECK(h.caseIndex() == 1 && near(h.turretTargetDeg(), 10.0f));
         CHECK(near(h.mirrors()[2].yawDeg, -20.0f) && h.mirrors()[2].slideStep == 4);
     }
     {
@@ -278,6 +330,7 @@ int main() {
         // a Level 2 case solved through the real game: both nodes must be lit together
         Game h;
         h.startTestLevel(level2());
+        powerOn(h);
         h.update(0.05f, L2_AWAY);
         CHECK(!h.sensorHitNow());
         const LevelCase& c = level2().cases[0];
@@ -288,18 +341,20 @@ int main() {
             while (h.mirrors()[m].slideStep != c.solution[m].slideStep)
                 if (!h.slideMirror(m, h.mirrors()[m].slideStep < c.solution[m].slideStep ? +1 : -1)) break;
         }
-        GameEvents e = h.update(0.05f, L2_AWAY);
-        CHECK(e.solved && h.solved() && h.sensorHitNow());
+        GameEvents e;
+        for (int i = 0; i < 20 && !e.caseCleared; ++i) e = h.update(0.05f, L2_AWAY);    // both lit for 0.5 s clears the case
+        CHECK(e.caseCleared && h.state() == GameState::CaseClear && !h.solved());       // not the last case: not "solved" yet
         CHECK(h.sensors().size() == 2 && h.sensors()[0].hit && h.sensors()[1].hit);
         // light only one node (turn M2 away): not solved
         Game g2;
         g2.startTestLevel(level2());
+        powerOn(g2);
         for (int guard = 0; guard < 80 && !near(g2.mirrors()[1].yawDeg, c.solution[1].yawDeg); ++guard)
             g2.turnMirror(1, wrapYawDeg(c.solution[1].yawDeg - g2.mirrors()[1].yawDeg) > 0 ? 5.0f : -5.0f);
         while (g2.mirrors()[1].slideStep != c.solution[1].slideStep)
             if (!g2.slideMirror(1, g2.mirrors()[1].slideStep < c.solution[1].slideStep ? +1 : -1)) break;
         g2.update(0.05f, L2_AWAY);
-        CHECK(g2.sensors()[0].hit && !g2.sensors()[1].hit && !g2.sensorHitNow() && !g2.solved());   // only Node A
+        CHECK(g2.sensors()[0].hit && !g2.sensors()[1].hit && !g2.sensorHitNow() && !g2.solved() && g2.state() == GameState::Playing);   // only Node A
     }
     {
         // Level 1 is unaffected: no turret, no rails
@@ -315,6 +370,111 @@ int main() {
         Game h;
         h.togglePause();
         CHECK(!h.paused());
+    }
+
+
+    // ---- Level 2 flow: intro (laser off), terminal, question, align, 0.5 s hold, case clear, next case
+    {
+        Game h;
+        h.startGame(1);
+        CHECK(h.levelIndex() == 1 && h.state() == GameState::CaseIntro && h.caseTotal() == 3);
+        CHECK(h.takeSpawnRequest());
+        h.update(0.05f, L2_AWAY);
+
+        // intro: the laser is OFF and nothing is lit, even when the mirrors are in their solution poses
+        CHECK(!h.laserOn() && h.beam().empty() && !h.sensorHitNow() && !h.sensors()[0].hit && !h.sensors()[1].hit);
+        alignCase(h, 0);
+        for (int i = 0; i < 20; ++i) h.update(0.05f, L2_AWAY);
+        CHECK(h.state() == GameState::CaseIntro && h.beam().empty() && near(h.holdProgress(), 0.0f));
+
+        // the terminal works only near it, and only while the laser is off
+        CHECK(!h.terminalNearby() && !h.openTerminal());                 // too far away
+        h.update(0.05f, TERM_NEAR);
+        CHECK(h.terminalNearby());
+        CHECK(h.answerQuestion(0) == -1);                                // no question is open yet
+        CHECK(h.openTerminal() && h.state() == GameState::Question);
+        // while it is open: no mirror changes, no pause
+        CHECK(!h.turnMirror(1, 5.0f) && !h.slideMirror(1, 1) && !h.canAdjustMirrors());
+        h.togglePause();
+        CHECK(!h.paused());
+        // the question uses this case's REAL angle (case 1: 45 degrees) and the right option is that angle
+        const ReflectionQuestion q = h.question();
+        CHECK(q.incidenceDeg == 45 && q.options[q.correctIndex] == 45);
+        // a wrong answer costs nothing: the question stays open
+        CHECK(h.answerQuestion((q.correctIndex + 1) % 3) == 0);
+        CHECK(h.state() == GameState::Question && h.wrongAnswerShown() && !h.laserOn());
+        CHECK(h.answerQuestion(3) == -1 && h.answerQuestion(-1) == -1);  // not an option
+        h.closeTerminal();                                               // leaving works, coming back works
+        CHECK(h.state() == GameState::CaseIntro && !h.laserOn());
+        CHECK(h.openTerminal() && !h.wrongAnswerShown());
+        CHECK(h.answerQuestion(h.question().correctIndex) == 1);
+        CHECK(h.state() == GameState::Playing && h.laserOn());
+        h.update(0.05f, L2_AWAY);
+        CHECK(!h.beam().empty());                                        // the beam is on now
+        CHECK(!h.terminalNearby() && !h.openTerminal());                 // the terminal is used once per case
+
+        // the mirrors were already aligned: both nodes stay lit and the hold bar fills up
+        for (int i = 0; i < 3; ++i) h.update(0.05f, L2_AWAY);
+        CHECK(near(h.holdProgress(), 0.4f, 0.01f) && h.state() == GameState::Playing);
+        GameEvents e2;
+        for (int i = 0; i < 20 && !e2.caseCleared; ++i) e2 = h.update(0.05f, L2_AWAY);
+        CHECK(e2.caseCleared && h.state() == GameState::CaseClear && !h.solved());
+        // the celebration: the nodes stay lit but the mirrors are locked
+        CHECK(h.laserOn() && h.sensorHitNow() && !h.turnMirror(1, 5.0f) && !h.slideMirror(1, 1));
+        GameEvents e3;
+        for (int i = 0; i < 80 && !e3.caseStarted; ++i) e3 = h.update(0.05f, L2_AWAY);
+        CHECK(e3.caseStarted && h.state() == GameState::CaseIntro && h.caseIndex() == 1 && !h.laserOn());
+        CHECK(near(h.turretTargetDeg(), 10.0f));                         // the turret swings to case 2
+        CHECK(near(h.mirrors()[1].yawDeg, -110.0f) && h.mirrors()[1].slideStep == 12);   // case 2 start poses
+        h.update(0.05f, TERM_NEAR);
+        CHECK(h.openTerminal() && h.question().incidenceDeg == 35);      // and its own question
+        h.closeTerminal();
+    }
+    {
+        // a flicker pass does not count: both nodes must stay lit for 0.5 s WITHOUT a break
+        Game h;
+        h.startGame(1);
+        for (int i = 0; i < 20; ++i) h.update(0.05f, L2_AWAY);
+        powerOn(h);
+        alignCase(h, 0);
+        for (int i = 0; i < 6; ++i) h.update(0.05f, L2_AWAY);            // 0.3 s lit
+        CHECK(h.state() == GameState::Playing && near(h.holdProgress(), 0.6f, 0.11f));
+        h.turnMirror(1, 5.0f);                                           // the beam slips off Node A for a moment
+        h.update(0.05f, L2_AWAY);
+        CHECK(!h.sensorHitNow() && near(h.holdProgress(), 0.0f));        // the hold starts over
+        h.turnMirror(1, -5.0f);
+        for (int i = 0; i < 8; ++i) h.update(0.05f, L2_AWAY);            // 0.4 s: not enough yet
+        CHECK(h.state() == GameState::Playing);
+        for (int i = 0; i < 6 && h.state() == GameState::Playing; ++i) h.update(0.05f, L2_AWAY);
+        CHECK(h.state() == GameState::CaseClear);
+    }
+    {
+        // R during a case: the CURRENT case's mirrors go back, an answered question stays answered
+        Game h;
+        h.startGame(1);
+        for (int i = 0; i < 20; ++i) h.update(0.05f, L2_AWAY);
+        powerOn(h);
+        h.turnMirror(1, 5.0f); h.slideMirror(2, 1);
+        h.resetLevel();
+        CHECK(h.state() == GameState::Playing && h.laserOn());
+        CHECK(near(h.mirrors()[1].yawDeg, -90.0f) && h.mirrors()[1].slideStep == 5 && h.mirrors()[2].slideStep == 15);
+        // R while the question is open closes it
+        Game g2;
+        g2.startGame(1);
+        g2.update(0.05f, TERM_NEAR);
+        CHECK(g2.openTerminal());
+        g2.resetLevel();
+        CHECK(g2.state() == GameState::CaseIntro && !g2.laserOn());
+    }
+    {
+        // level select and the way back to the title screen
+        Game h;
+        h.startGame(5);  CHECK(h.levelIndex() == 1);                    // clamped to the last level
+        h.startGame(-3); CHECK(h.levelIndex() == 0 && h.state() == GameState::Playing);
+        h.startGame(1);  CHECK(h.levelIndex() == 1 && h.state() == GameState::CaseIntro);
+        h.returnToTitle();
+        CHECK(h.state() == GameState::Title && h.levelIndex() == 0 && !h.interactive() && h.laserOn());
+        CHECK(h.takeSpawnRequest());
     }
 
     std::printf(g_failures == 0 ? "ALL GAME TESTS PASSED\n" : "%d CHECK(S) FAILED\n", g_failures);

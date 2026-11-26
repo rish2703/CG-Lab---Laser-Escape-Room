@@ -45,7 +45,9 @@ struct Box {
 // beam path, so it never needs to block the laser. gfx/props.cpp draws each kind
 // inside its box.
 // TurretBase = the pedestal of the Level 2 turret (solid for the player; the turret code draws it).
-enum class PropKind { Desk, Crate, ControlPanel, TurretBase };
+// Terminal = the Level 2 console where the reflection question is answered (solid for the player;
+// drawn by drawTerminals, which needs to know whether the laser is powered).
+enum class PropKind { Desk, Crate, ControlPanel, TurretBase, Terminal };
 struct Prop {
     PropKind kind;
     Box      box;

@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 and L2-2 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 to L2-3 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -638,3 +638,37 @@ The overlap tests are two small pure functions in `core/collision.cpp`: circle a
 **Verification.** Images saved from the game's own framebuffer (temporary hook, removed before the commit): Level 2 overview, case 1 solved (turret beam, translucent splitter, two beams, both nodes lit), the turret aimed at -10 degrees, and a rail mirror under the crosshair with its hint "Q / E: turn (-90 deg)  Z / C: slide (5 / 20)".
 
 **Not done yet (next step L2-3):** the terminal and the reflection question, the case intro / align / clear flow with the 0.5 s hold, the transition from Level 1 into Level 2, and the Level 2 HUD and sounds for sliding.
+
+### 17.3 Step L2-3: case flow, terminal and level select
+
+**Play order.** Title screen (level select) -> Level 1 -> Level 2 -> ending -> back to the title screen. Level 2 is now the second entry of `allLevels()`.
+
+**Level select (extra request, not in LEVEL2_PLAN.md).** The title screen shows two buttons, "1 LEVEL 1, Backup line" and "2 LEVEL 2, Recalibration". Click one or press 1 / 2 (Enter or Space starts Level 1). Level 1 still leads on into Level 2; Level 2 can also be played directly. The ending returns to the title screen so a level can be chosen again. `Game::startGame(index)` clamps the index; `Game::returnToTitle()` shows Level 1 as the backdrop. The click test needs the button rectangles in framebuffer pixels while the cursor is in window coordinates, so the cursor is scaled by `framebuffer size / window size`.
+
+**Case flow** (`game/game.cpp`). Level 2 is played as three cases in one room. Each case is a small state machine:
+
+```
+CaseIntro  (mirrors at the case's start poses, turret swings, laser OFF, terminal waits)
+   --T near the terminal--> Question (overlay)
+   --correct answer--> Playing  (laser ON: the "align" phase)
+   --both nodes lit for 0.5 s without a break--> CaseClear (chime, nodes stay lit, 1.6 s)
+   --> next case: CaseIntro            after the 3rd case: Solved -> DoorOpening -> DoorOpen -> exit -> ending
+```
+
+- **Laser off:** in `CaseIntro` and `Question` nothing is traced, the beam and all sensors are dark, and the turret lens is dark. Mirrors can still be moved in `CaseIntro`; they are locked while the question is open and during `CaseClear`.
+- **Hold time:** `litTime` grows only while BOTH nodes are lit and is reset to 0 the moment either goes dark, so a beam that merely sweeps across a node (for example while the turret swings) cannot clear the case. A bar in the HUD fills while it counts.
+- **Terminal:** `terminalNearby()` is true within 1.8 m of the terminal in `CaseIntro`; `openTerminal()` (key T) opens the question, the player cannot move or look while it is open, and Esc or T closes it.
+- **Reset (R):** Level 1, and Level 2 after the final solve, start over. During a case only the current case's mirrors return to their start poses; an answered question stays answered; R closes an open question and is ignored during the short `CaseClear`.
+- **Events** for sounds and logs: `caseCleared`, `caseStarted` (plus the existing `solved`, `doorOpening`, `levelLoaded`, `levelComplete`). Level 2 sets `solved` only after the last case, so the existing door sequence is reused unchanged.
+
+**The reflection question** (`core/question.cpp`). The terminal asks: "The beam hits the splitter at i degrees to its normal. What is the angle of reflection?" with `i = round(acos(|d . n|))` computed from the case's real beam direction `d` and the splitter normal `n` (45, 35 and 55 degrees for the three cases). The correct option is `i`. The two wrong options are believable mistakes taken from `{ 90 - i, 2 i, round(i / 2), 180 - i }`, never equal to `i`, never duplicated and always between 1 and 179; if fewer than two remain (for example at 90 degrees) nearby values `i +- 10, 20, ...` fill the gap. A seeded hash (the case number) chooses which two are used and which option position (1, 2 or 3) is correct, so the same case always shows the same question but the right answer is not always the first one. A wrong answer shows "Not quite. The angle of reflection equals the angle of incidence. Try again." with no penalty. This is the teaching goal of the level: the player must read the angle and apply the law of reflection before the laser is powered.
+
+**Terminal object and HUD.** The terminal is a solid console in the south-west corner whose screen pulses amber while it waits (faster when the player is within reach) and stays green once the laser is powered. The HUD shows "Case n / 3", NODE A and NODE B (green when lit, red when dark), the hold bar, and a status line that follows the situation ("Press T to use the terminal", "Node A is lit. Now light Node B too...", "Both nodes are lit. Hold steady!", "Case cleared! Recalibrating the turret..."). The help overlay lists T, 1 / 2 / 3 and Z / C.
+
+**Sounds** (generated by `tools/gen_sounds.py`, verified by `tools/check_sounds.py`): `slide.wav` (0.18 s, every slide step), `terminal_open.wav` (0.14 s, two blips), `terminal_wrong.wav` (0.30 s, low buzzer), `power_up.wav` (0.9 s, rising sweep with a crackle when the laser powers on). The existing chime plays for a cleared case. The plan also names a sound for the beam hitting the splitter; the crackle at the end of the power-up sweep covers that moment, so no extra file was made.
+
+**Tests.** `test_game` now plays the whole game through the real flow: Level 1 to its exit, then Level 2 (terminal, wrong answer, retry, correct answer, align, hold, clear, next case, three cases, door, exit) to the ending, then the title screen. It also checks: the laser and sensors are dark in the intro even with the mirrors in the solution poses, the terminal only works near it, the question is not available while the laser is on, mirrors are locked during the question and the celebration, a beam that leaves a node resets the 0.5 s hold, R's rules, the next case's start poses and turret target, and level select and return to the title. `test_level2` adds: the furniture of Level 2 stays clear of every case's solution beam, and the question generator is valid for every incidence angle from 1 to 89 degrees with ten seeds (correct option present exactly once, options distinct, in range, wrong ones never equal to the angle), repeatable, varies the correct position, and matches the real angles 45 / 35 / 55. The older per-level tests in `test_laser` (solvability, props, shortcut audit) skip levels with cases, which are checked in `test_level2`.
+
+**Verification.** A temporary hook (removed before the commit) saved the game's own framebuffer, so the new screens were inspected as images: the title screen with its level buttons, the amber terminal with its "Press T" prompt, the question overlay with the three options, the wrong-answer message, Node A lit with its coaching line, and a cleared case with both nodes green. Not verified by a person yet: the mouse hover highlight and clicking the level buttons, the timing and volume of the four new sounds, and how the 0.5 s hold feels.
+
+**A Windows detail worth remembering:** `NEAR` is a macro defined by the Windows headers (it expands to nothing), so it cannot be used as a variable name; this broke a first version of the temporary test hook.

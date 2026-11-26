@@ -39,7 +39,10 @@ ctest --test-dir build -C Release --output-on-failure
 | R | Restart the level |
 | P | Pause |
 | H | Help (controls and the law of reflection) |
-| Enter / click | Start the game, play again |
+| 1 / 2, click | Title screen: choose Level 1 or Level 2 (Enter = Level 1) |
+| T | Use the terminal (Level 2) |
+| 1 / 2 / 3 | Answer the terminal question (Level 2) |
+| Enter | After the ending: back to the title screen |
 | F3 / F4 | Debug overlay / debug drawing |
 | Esc | Release the mouse; press again to quit |
 

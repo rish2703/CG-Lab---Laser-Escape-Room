@@ -18,6 +18,10 @@ EXPECTED = {
     "mirror_click.wav": (0.05, False),
     "door_slide.wav": (1.8, False),
     "success_chime.wav": (1.2, False),
+    "slide.wav": (0.18, False),
+    "terminal_open.wav": (0.14, False),
+    "terminal_wrong.wav": (0.30, False),
+    "power_up.wav": (0.9, False),
 }
 
 problems = 0

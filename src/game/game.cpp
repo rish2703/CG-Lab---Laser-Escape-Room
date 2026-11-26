@@ -28,24 +28,46 @@ void Game::loadLevelData(const Level* level, int index) {
     door_.opening    = false;
     solved_       = false;
     paused_       = false;
+    wrong_        = false;
+    litTime_      = 0.0f;
     roomProgress_ = 0.0f;
     stateTime_    = 0.0f;
     levelClock_   = 0.0f;                         // the start-up flicker begins now
-    state_        = GameState::Playing;
+    // A level with cases starts with the terminal waiting and the laser off; a plain level just plays.
+    state_        = level_->cases.empty() ? GameState::Playing : GameState::CaseIntro;
     spawnRequested_ = true;
     retrace();
 }
 
-void Game::startGame()  { loadLevel(0); }
+void Game::startGame(int levelIndex) {
+    int n = (int)allLevels().size();
+    loadLevel(levelIndex < 0 ? 0 : (levelIndex >= n ? n - 1 : levelIndex));
+}
+
 void Game::restartAll() { loadLevel(0); }
-void Game::resetLevel() {
-    if (!(interactive() || paused_)) return;
-    int c = caseIndex_;                           // R restores the CURRENT case, not the first one
-    loadLevelData(level_, levelIndex_);
-    if (c > 0) selectCase(c, true);
+
+void Game::returnToTitle() {
+    loadLevel(0);                                 // Level 1 is the backdrop of the title screen
+    state_ = GameState::Title;
 }
 
 void Game::startTestLevel(const Level& level) { loadLevelData(&level, -1); }
+
+void Game::resetLevel() {
+    if (!(interactive() || paused_)) return;
+    const bool hasCases = !level_->cases.empty();
+    if (hasCases && (state_ == GameState::CaseIntro || state_ == GameState::Question || state_ == GameState::Playing)) {
+        // Restore the CURRENT case's start mirrors. An answered question stays answered (the laser stays on).
+        mirrors_ = caseMirrors(*level_, caseIndex_, false);
+        litTime_ = 0.0f;
+        paused_  = false;
+        if (state_ == GameState::Question) state_ = GameState::CaseIntro;      // close the question overlay
+        retrace();
+        return;
+    }
+    if (hasCases && state_ == GameState::CaseClear) return;                     // the next case starts by itself
+    loadLevelData(level_, levelIndex_);           // Level 1, and Level 2 after the final solve: start over
+}
 
 void Game::selectCase(int caseIndex, bool snapTurret) {
     if (level_->cases.empty()) return;
@@ -53,11 +75,37 @@ void Game::selectCase(int caseIndex, bool snapTurret) {
     caseIndex_ = c;
     mirrors_   = caseMirrors(*level_, c, false);  // the mirrors go back to the case's start poses
     targetAimYawDeg_ = level_->cases[c].emitterAimYawDeg;
+    litTime_ = 0.0f;
+    wrong_   = false;
+    if (interactive()) state_ = GameState::CaseIntro;                           // laser off until the question is answered
     if (snapTurret) {
         aimYawDeg_ = targetAimYawDeg_;
         emitter_.dir = beamDirFromYawDeg(aimYawDeg_);
     }
     retrace();
+}
+
+bool Game::interactive() const {
+    return state_ == GameState::Playing || state_ == GameState::Solved ||
+           state_ == GameState::DoorOpening || state_ == GameState::DoorOpen ||
+           state_ == GameState::CaseIntro || state_ == GameState::Question || state_ == GameState::CaseClear;
+}
+
+bool Game::canAdjustMirrors() const {
+    // Not while the question is open, and not during the short celebration after a case.
+    return interactive() && !paused_ && state_ != GameState::Question && state_ != GameState::CaseClear;
+}
+
+void Game::togglePause() {
+    if (interactive() && state_ != GameState::Question) paused_ = !paused_;
+}
+
+bool Game::turnMirror(int index, float deltaDeg) {
+    if (!canAdjustMirrors()) return false;
+    if (index < 0 || index >= (int)mirrors_.size()) return false;
+    if (mirrors_[index].kind == MirrorKind::Splitter) return false;   // the splitter is fixed
+    mirrors_[index].yawDeg = wrapYawDeg(mirrors_[index].yawDeg + deltaDeg);
+    return true;
 }
 
 // Would a mirror stand (a 0.8 x 0.8 m footprint) at newPos overlap anything solid?
@@ -79,7 +127,7 @@ bool Game::canPlaceMirror(int index, Vec3 newPos) const {
 }
 
 bool Game::slideMirror(int index, int deltaSteps) {
-    if (!interactive() || paused_) return false;
+    if (!canAdjustMirrors()) return false;
     if (index < 0 || index >= (int)mirrors_.size() || !mirrors_[index].hasRail()) return false;
     Mirror trial = mirrors_[index];
     setSlideStep(trial, trial.slideStep + deltaSteps);            // clamped to the rail
@@ -89,24 +137,48 @@ bool Game::slideMirror(int index, int deltaSteps) {
     return true;
 }
 
-bool Game::interactive() const {
-    return state_ == GameState::Playing || state_ == GameState::Solved ||
-           state_ == GameState::DoorOpening || state_ == GameState::DoorOpen;
+// ---------------------------------------------------------------------------- terminal and question
+bool Game::terminalNearby() const {
+    if (!level_->hasTerminal || state_ != GameState::CaseIntro) return false;
+    return length(playerXZ_ - toXZ(level_->terminalPos)) <= level_->terminalRadius;
 }
 
-void Game::togglePause() {
-    if (interactive()) paused_ = !paused_;
-}
-
-bool Game::turnMirror(int index, float deltaDeg) {
-    if (!interactive() || paused_) return false;
-    if (index < 0 || index >= (int)mirrors_.size()) return false;
-    if (mirrors_[index].kind == MirrorKind::Splitter) return false;   // the splitter is fixed
-    mirrors_[index].yawDeg = wrapYawDeg(mirrors_[index].yawDeg + deltaDeg);
+bool Game::openTerminal() {
+    if (paused_ || !terminalNearby()) return false;
+    // The question uses the REAL angle at which this case's beam hits the splitter.
+    question_ = makeReflectionQuestion(incidenceAtSplitterDeg(*level_, caseIndex_), caseIndex_);
+    wrong_ = false;
+    state_ = GameState::Question;
     return true;
 }
 
+void Game::closeTerminal() {
+    if (state_ == GameState::Question) state_ = GameState::CaseIntro;
+}
+
+int Game::answerQuestion(int optionIndex) {
+    if (state_ != GameState::Question || optionIndex < 0 || optionIndex > 2) return -1;
+    if (optionIndex != question_.correctIndex) {
+        wrong_ = true;                            // retry, no penalty
+        return 0;
+    }
+    wrong_    = false;
+    state_    = GameState::Playing;               // power on: the laser starts, the player aligns the mirrors
+    stateTime_ = 0.0f;
+    litTime_  = 0.0f;
+    retrace();
+    return 1;
+}
+
+// ---------------------------------------------------------------------------- queries
 float Game::roomLight() const { return smoothstep01(roomProgress_); }
+
+float Game::holdProgress() const { return clampf(litTime_ / HOLD_TIME, 0.0f, 1.0f); }
+
+bool Game::laserOn() const {
+    if (level_->cases.empty()) return true;                       // Level 1: always on
+    return state_ != GameState::CaseIntro && state_ != GameState::Question;
+}
 
 float Game::flashlightPower() const {
     if (state_ == GameState::Title) return 1.0f;
@@ -123,6 +195,11 @@ bool Game::takeSpawnRequest() {
 void Game::retrace() {
     sensors_ = level_->sensors;                   // traceLaser resets and sets each sensor's hit flag
     hits_.clear();
+    if (!laserOn()) {                             // laser off: no beam, nothing is lit
+        segments_.clear();
+        sensorLive_ = false;
+        return;
+    }
     segments_  = traceLaser(emitter_, mirrors_, laserBlockers(*level_, door_.openAmount < 0.5f),
                             level_->room, sensors_, 8, &hits_);
     sensorLive_ = !sensors_.empty();              // solved = the beam reaches EVERY sensor at the same time
@@ -161,11 +238,35 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
 
     switch (state_) {
     case GameState::Playing:
-        if (sensorLive_) {                        // the beam reached the sensor: latch it
-            solved_ = true;
-            state_  = GameState::Solved;
-            stateTime_ = 0.0f;
-            ev.solved = true;
+        if (level_->cases.empty()) {
+            if (sensorLive_) {                    // Level 1: the beam reached the sensor, latch it
+                solved_ = true;
+                state_  = GameState::Solved;
+                stateTime_ = 0.0f;
+                ev.solved = true;
+            }
+        } else {
+            // Level 2: BOTH nodes must stay lit for HOLD_TIME without a break (a flicker pass does not count).
+            litTime_ = sensorLive_ ? litTime_ + dt : 0.0f;
+            if (litTime_ >= HOLD_TIME) {
+                if (caseIndex_ + 1 >= caseTotal()) {      // the last case: the level is solved
+                    solved_ = true;
+                    state_  = GameState::Solved;
+                    stateTime_ = 0.0f;
+                    ev.solved = true;
+                } else {                                  // another case follows
+                    state_ = GameState::CaseClear;
+                    stateTime_ = 0.0f;
+                    ev.caseCleared = true;
+                }
+            }
+        }
+        break;
+
+    case GameState::CaseClear:                    // a short celebration with the nodes lit, then the next case
+        if (stateTime_ >= CASE_CLEAR_TIME) {
+            selectCase(caseIndex_ + 1, false);    // mirrors reset, turret swings, laser off, terminal waits
+            ev.caseStarted = true;
         }
         break;
 
@@ -185,7 +286,7 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
         if (t >= 1.0f) state_ = GameState::DoorOpen;
         break;
     }
-    default:
+    default:                                      // CaseIntro and Question wait for the player
         break;
     }
 

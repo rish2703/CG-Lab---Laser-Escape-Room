@@ -151,6 +151,22 @@ void hudReflectionDiagram(float cx, float cy, float r, float angleDeg, float ts)
     hudTextCentered(cx, cy - r - 12.0f * ts, "normal", ts, 0.8f, 0.8f, 0.8f);
 }
 
+void hudBar(float x, float y, float w, float h, float fraction, float r, float g, float b) {
+    fraction = fraction < 0.0f ? 0.0f : (fraction > 1.0f ? 1.0f : fraction);
+    glColor3f(0.08f, 0.09f, 0.10f);                         // track
+    glBegin(GL_QUADS);
+    glVertex2f(x, y); glVertex2f(x + w, y); glVertex2f(x + w, y + h); glVertex2f(x, y + h);
+    glEnd();
+    glColor3f(r, g, b);                                     // fill
+    glBegin(GL_QUADS);
+    glVertex2f(x, y); glVertex2f(x + w * fraction, y); glVertex2f(x + w * fraction, y + h); glVertex2f(x, y + h);
+    glEnd();
+    glColor3f(0.55f, 0.65f, 0.75f);                         // border
+    glBegin(GL_LINE_LOOP);
+    glVertex2f(x, y); glVertex2f(x + w, y); glVertex2f(x + w, y + h); glVertex2f(x, y + h);
+    glEnd();
+}
+
 void hudDim(int width, int height, float alpha) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);      // normal transparency

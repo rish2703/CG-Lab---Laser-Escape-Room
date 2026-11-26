@@ -4,7 +4,9 @@
 #pragma once
 
 // One-shot sounds.
-enum class Sfx { MirrorClick, DoorSlide, Success };
+// Slide = a mirror gliding along its rail, TerminalOpen / TerminalWrong = the Level 2 terminal,
+// PowerUp = the laser powering on after a correct answer.
+enum class Sfx { MirrorClick, DoorSlide, Success, Slide, TerminalOpen, TerminalWrong, PowerUp };
 
 // Starts the audio engine, loads the sounds and starts the ambient loop.
 // Safe to call even if audio is not available (it prints one line and carries on).

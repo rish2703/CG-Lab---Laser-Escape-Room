@@ -270,7 +270,7 @@ void drawSensor(const Sensor& s, bool lit, float time) {
 // Object hierarchy: translate to the turret, draw the base, then translate up and rotate the head.
 // Beam direction a = (cos a, 0, sin a) and glRotatef(theta, 0,1,0) maps +X to (cos theta, 0, -sin theta),
 // so the head is rotated by -a.
-void drawTurret(const Emitter& e, float aimYawDeg, float time) {
+void drawTurret(const Emitter& e, float aimYawDeg, bool laserOn, float time) {
     glPushMatrix();
     glTranslatef(e.pos.x, 0.0f, e.pos.z);
 
@@ -298,7 +298,7 @@ void drawTurret(const Emitter& e, float aimYawDeg, float time) {
     glColor3f(0.15f, 0.15f, 0.17f);
     drawBox({ -0.15f, 0.13f, -0.09f }, { 0.20f, 0.19f, 0.09f });            // cooling block on top
     pipeAlongX(0.30f, 0.0f, 0.0f, 0.15f, 0.075f);                           // barrel (from x = 0.30 to 0.45)
-    float glow = 0.75f + 0.25f * std::sin(time * 6.0f);
+    float glow = laserOn ? 0.75f + 0.25f * std::sin(time * 6.0f) : 0.18f;   // dark while the laser is off
     beginEmissive();
     glColor3f(glow, 0.1f * glow, 0.1f * glow);                              // lens on the front of the barrel
     glPushMatrix();
@@ -310,6 +310,39 @@ void drawTurret(const Emitter& e, float aimYawDeg, float time) {
     glPopMatrix();
 
     glPopMatrix();
+}
+
+// ------------------------------------------------------------------ terminal
+// A console facing east (+X, towards the room). Amber and pulsing while it waits for the question
+// (faster when the player is close), steady green once the laser is powered.
+static void drawTerminal(const Box& b, bool powered, bool nearby, float time) {
+    const float cz = (b.min.z + b.max.z) * 0.5f;
+    const float fx = b.max.x;                                  // the face the screen is on
+
+    glColor3f(0.20f, 0.22f, 0.26f);
+    drawBox(b.min, b.max);                                     // body
+    glColor3f(0.12f, 0.13f, 0.16f);
+    drawBox({ b.min.x - 0.02f, b.max.y, b.min.z - 0.02f }, { b.max.x + 0.02f, b.max.y + 0.04f, b.max.z + 0.02f });   // top
+
+    // Screen: an emissive panel on the east face, with a few lines of "text" and three buttons below.
+    float pulse = powered ? 1.0f : 0.55f + 0.45f * std::sin(time * (nearby ? 8.0f : 3.0f));
+    float r, g, bl;
+    if (powered) { r = 0.15f; g = 0.85f; bl = 0.30f; }         // green: online
+    else         { r = 1.00f; g = 0.65f; bl = 0.10f; }         // amber: waiting
+    beginEmissive();
+    glColor3f(0.04f * pulse, 0.05f * pulse, 0.04f * pulse);
+    boxAt(fx + 0.004f, 0.82f, cz, 0.008f, 0.34f, 0.50f);       // dark glass
+    glColor3f(r * pulse, g * pulse, bl * pulse);
+    for (int i = 0; i < 4; ++i)
+        boxAt(fx + 0.009f, 0.92f - 0.07f * i, cz, 0.004f, 0.02f, 0.34f - 0.07f * (i & 1));
+    for (int i = -1; i <= 1; ++i)
+        boxAt(fx + 0.008f, 0.58f, cz + 0.14f * i, 0.016f, 0.05f, 0.08f);
+    endEmissive();
+}
+
+void drawTerminals(const Level& level, bool powered, bool playerNearby, float time) {
+    for (const Prop& p : level.props)
+        if (p.kind == PropKind::Terminal) drawTerminal(p.box, powered, playerNearby, time);
 }
 
 // ------------------------------------------------------------------ lab dressing
@@ -476,6 +509,7 @@ void drawLabProps(const Level& level, bool solved, float time) {
             case PropKind::Crate:        drawCrate(p.box);                    break;
             case PropKind::ControlPanel: drawControlPanel(p.box, solved, time); break;
             case PropKind::TurretBase:   break;          // drawn together with the turret (drawTurret)
+            case PropKind::Terminal:     break;          // drawn by drawTerminals (it needs the laser state)
         }
     }
     drawPipes(level.room);

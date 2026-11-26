@@ -43,7 +43,7 @@ struct SfxSlot {
     bool     loaded[POOL] = { false, false, false, false };
     int      next = 0;                // round robin: which copy plays next
 };
-SfxSlot  g_sfx[3];                    // indexed by Sfx
+SfxSlot  g_sfx[7];                    // indexed by Sfx
 
 ma_sound g_ambient;   bool g_ambientOk = false;
 ma_sound g_laser;     bool g_laserOk = false;
@@ -127,6 +127,10 @@ void audioInit() {
     loadOneShot(Sfx::MirrorClick, folder + "/mirror_click.wav",  0.8f);
     loadOneShot(Sfx::DoorSlide,   folder + "/door_slide.wav",    0.9f);
     loadOneShot(Sfx::Success,     folder + "/success_chime.wav", 0.9f);
+    loadOneShot(Sfx::Slide,         folder + "/slide.wav",          0.7f);
+    loadOneShot(Sfx::TerminalOpen,  folder + "/terminal_open.wav",  0.8f);
+    loadOneShot(Sfx::TerminalWrong, folder + "/terminal_wrong.wav", 0.8f);
+    loadOneShot(Sfx::PowerUp,       folder + "/power_up.wav",       0.9f);
 
     // Ambient hum: starts now and plays for the whole session.
     if (loadSound(g_ambient, folder + "/ambient.wav")) {

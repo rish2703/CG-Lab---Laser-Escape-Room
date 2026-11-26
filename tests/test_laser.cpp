@@ -136,6 +136,7 @@ static void test8_levelsSolvable() {
     const auto& levels = allLevels();
     CHECK(!levels.empty());
     for (const Level& L : levels) {
+        if (!L.cases.empty()) continue;                // levels with cases are checked in test_level2
         CHECK(L.solutionYawDeg.size() == L.mirrors.size());
         if (L.solutionYawDeg.size() != L.mirrors.size()) continue;
         std::vector<Box> blockers = laserBlockers(L, /*doorClosed=*/true);
@@ -188,6 +189,7 @@ static void test9_hitInfo() {
 //     cut the laser), with 0.15 m of margin around every prop.
 static void test10_propsClearOfBeam() {
     for (const Level& L : allLevels()) {
+        if (!L.cases.empty()) continue;                // levels with cases are checked in test_level2
         std::vector<Mirror> solved = L.mirrors;
         for (size_t i = 0; i < solved.size() && i < L.solutionYawDeg.size(); ++i)
             solved[i].yawDeg = L.solutionYawDeg[i];
@@ -227,6 +229,7 @@ static void test11_wrapYaw() {
 //     Levels with requireAllMirrors = true must have none. The numbers are printed for information.
 static void test12_shortcutAudit() {
     for (const Level& L : allLevels()) {
+        if (!L.cases.empty()) continue;                // levels with cases have their own audit in test_level2
         const int M = (int)L.mirrors.size();
         if (M > 3) {                                   // 72^4 = 27 million traces: too slow for a unit test
             std::printf("    level '%s': %d mirrors, audit skipped (too many combinations)\n", L.name.c_str(), M);

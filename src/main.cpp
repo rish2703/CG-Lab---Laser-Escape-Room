@@ -5,11 +5,12 @@
 // Keys:  WASD move, mouse look, Q / E turn the targeted mirror by 5 degrees
 //        (Q counter-clockwise, E clockwise, seen from above; hold to repeat),
 //        Z / C slide the targeted mirror along its rail (Level 2, hold to repeat),
+//        T use the terminal (Level 2), 1 / 2 / 3 answer its question,
 //        F flashlight, R reset the level, P pause,
 //        F3 debug text, F4 debug drawing (normals, hit points, collision boxes),
 //        Enter / click start, Esc free the mouse / quit (click captures it again).
-// Development switch:  laser_escape.exe --level2  loads Level 2 directly (it is not in the play order yet;
-// the case flow is built in step L2-3). Temporary keys there: 1 / 2 / 3 choose the case.
+// Level select: the title screen has a button for each level (click, or press 1 / 2). Level 1 leads on into
+// Level 2. Development switch:  laser_escape.exe --level2  starts Level 2 directly, without the title screen.
 // The game logic (states, door, latching) lives in game/game.cpp and has unit tests;
 // this file connects the window, the input and the drawing to it.
 
@@ -49,7 +50,7 @@ struct AppState {
     int        targetMirror = -1;    // mirror under the crosshair this frame, or -1
     HoldRepeat holdQ, holdE;         // hold-to-repeat state for the rotate keys
     HoldRepeat holdZ, holdC;         // ... and for the slide keys (about 8 steps per second)
-    bool       testLevel = false;    // started with --level2 (development switch)
+    int        titleHover = -1;      // level button under the mouse on the title screen
 };
 
 const float MIRROR_STEP_DEG = 5.0f;  // one tap of Q / E
@@ -78,8 +79,15 @@ static bool slideMirror(AppState& app, int index, int deltaSteps) {
     if (!app.game.slideMirror(index, deltaSteps)) return false;
     const Mirror& m = app.game.mirrors()[index];
     std::printf("mirror %d slid to step %d / %d\n", index, m.slideStep, m.slideSteps);
-    audioPlay(Sfx::MirrorClick);
+    audioPlay(Sfx::Slide);
     return true;
+}
+
+// Starts a level from the title screen (0 = Level 1, 1 = Level 2) and captures the mouse.
+static void startLevel(GLFWwindow* window, AppState& app, int index) {
+    app.game.startGame(index);
+    captureMouse(window, app);
+    std::printf("level %d started\n", index + 1);
 }
 
 // Key pressed/released (one-shot keys only; WASD is polled every frame instead).
@@ -90,6 +98,7 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
 
     if (key == GLFW_KEY_ESCAPE) {
         if (app.showHelp)             { app.showHelp = false; return; }   // Esc closes the help first
+        if (st == GameState::Question) { app.game.closeTerminal(); return; }   // ...or the terminal question
         if (st == GameState::Title)   glfwSetWindowShouldClose(window, GLFW_TRUE);
         else if (app.mouseCaptured)   releaseMouse(window, app);   // first Esc: free the mouse
         else                          glfwSetWindowShouldClose(window, GLFW_TRUE);   // second Esc: quit
@@ -102,10 +111,17 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     if (key == GLFW_KEY_F3) app.showDebugText = !app.showDebugText;
     if (key == GLFW_KEY_F4) app.showDebugDraw = !app.showDebugDraw;
 
-    // Enter / Space: start from the title screen, or play again after the ending.
-    if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE) {
-        if (st == GameState::Title)         { app.game.startGame();  captureMouse(window, app); std::printf("game started\n"); }
-        if (st == GameState::LevelComplete) { app.game.restartAll(); captureMouse(window, app); std::printf("restarted\n"); }
+    // Title screen: 1 / 2 choose the level, Enter / Space starts Level 1.
+    if (st == GameState::Title && !app.showHelp) {
+        if (key == GLFW_KEY_1 || key == GLFW_KEY_KP_1) startLevel(window, app, 0);
+        if (key == GLFW_KEY_2 || key == GLFW_KEY_KP_2) startLevel(window, app, 1);
+        if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE) startLevel(window, app, 0);
+    }
+    // Ending: Enter / Space goes back to the title screen (to choose a level again).
+    if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE) && st == GameState::LevelComplete) {
+        app.game.returnToTitle();
+        releaseMouse(window, app);
+        std::printf("back to the title screen\n");
     }
     if (key == GLFW_KEY_P && app.game.interactive()) {
         app.game.togglePause();
@@ -116,15 +132,24 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
         std::printf("level reset\n");
     }
 
+    // Terminal (Level 2): T opens or closes it; 1 / 2 / 3 answer the question while it is open.
+    if (st == GameState::Question && key >= GLFW_KEY_1 && key <= GLFW_KEY_3) {
+        int r = app.game.answerQuestion(key - GLFW_KEY_1);
+        if (r == 1)      { std::printf("correct: the laser powers on\n");        audioPlay(Sfx::PowerUp); }
+        else if (r == 0) { std::printf("wrong answer: try again\n");             audioPlay(Sfx::TerminalWrong); }
+    }
+    if (key == GLFW_KEY_T) {
+        if (st == GameState::Question) app.game.closeTerminal();
+        else if (app.mouseCaptured && !app.showHelp && app.game.openTerminal()) {
+            std::printf("terminal opened\n");
+            audioPlay(Sfx::TerminalOpen);
+        }
+    }
+
     // Z / C: slide the targeted mirror one step along its rail (the main loop adds the repeats).
     if (app.mouseCaptured && app.targetMirror >= 0 && !app.showHelp) {
         if (key == GLFW_KEY_Z && slideMirror(app, app.targetMirror, -1)) app.holdZ.press();
         if (key == GLFW_KEY_C && slideMirror(app, app.targetMirror, +1)) app.holdC.press();
-    }
-    // TEMPORARY (development switch --level2): 1 / 2 / 3 choose the case; the turret swings to its aim.
-    if (app.testLevel && app.game.interactive() && (key == GLFW_KEY_1 || key == GLFW_KEY_2 || key == GLFW_KEY_3)) {
-        app.game.selectCase(key - GLFW_KEY_1);
-        std::printf("case %d selected: turret swings to %.0f deg\n", app.game.caseIndex() + 1, app.game.turretTargetDeg());
     }
 
     // Q / E: one step on the key press itself (so even a very quick tap counts);
@@ -135,14 +160,21 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     }
 }
 
-// Left click: start from the title screen, or capture the mouse again after Esc.
+// Left click: choose a level on the title screen, or capture the mouse again after Esc.
 static void mouseButtonCallback(GLFWwindow* window, int button, int action, int /*mods*/) {
     AppState& app = *(AppState*)glfwGetWindowUserPointer(window);
     if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
     if (app.game.state() == GameState::Title) {
-        app.game.startGame();
-        captureMouse(window, app);
-        std::printf("game started\n");
+        if (app.showHelp) return;
+        // The buttons are positioned in framebuffer pixels; the cursor is in window coordinates.
+        double mx, my;
+        int ww, wh, fw, fh;
+        glfwGetCursorPos(window, &mx, &my);
+        glfwGetWindowSize(window, &ww, &wh);
+        glfwGetFramebufferSize(window, &fw, &fh);
+        if (ww <= 0 || wh <= 0) return;
+        int index = titleButtonAt(fw, fh, (float)(mx * fw / ww), (float)(my * fh / wh));
+        if (index >= 0) startLevel(window, app, index);
     } else if (!app.mouseCaptured) {
         captureMouse(window, app);
     }
@@ -159,7 +191,7 @@ static void cursorPosCallback(GLFWwindow* window, double x, double y) {
     }
     double dx = x - app.lastX, dy = y - app.lastY;
     app.lastX = x; app.lastY = y;               // always track, so there is no jump after a pause
-    if (app.game.interactive() && !app.game.paused() && !app.showHelp)
+    if (app.game.interactive() && !app.game.paused() && !app.showHelp && app.game.state() != GameState::Question)
         app.camera.look(dx, dy);                // no looking around on the title screen, while paused or reading the help
 }
 
@@ -167,12 +199,22 @@ static void errorCallback(int code, const char* description) {
     std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
 }
 
+// Level 2: what to tell the player while the laser is on, depending on which nodes are lit.
+static const char* level2Status(const Game& game) {
+    bool a = game.sensors().size() > 0 && game.sensors()[0].hit;
+    bool b = game.sensors().size() > 1 && game.sensors()[1].hit;
+    if (a && b) return "Both nodes are lit. Hold steady!";
+    if (a)      return "Node A is lit. Now light Node B too (slide and turn the other mirror).";
+    if (b)      return "Node B is lit. Now light Node A too (slide and turn the other mirror).";
+    return "Slide (Z / C) and turn (Q / E) the two mirrors until BOTH nodes light up.";
+}
+
 // One status line for the bottom of the screen while playing. While the puzzle is unsolved it
 // coaches the player according to what the beam is doing, so a first-time player is never stuck.
 static const char* statusText(const Game& game) {
     switch (game.state()) {
         case GameState::Playing: {
-            if (!game.level().cases.empty()) return game.level().hint.c_str();   // Level 2: the case flow comes in L2-3
+            if (!game.level().cases.empty()) return level2Status(game);          // Level 2: follow the nodes
             size_t bounces = game.hits().size();                  // how many mirrors are reflecting the beam
             if (bounces == 0)
                 return game.level().hint.c_str();
@@ -187,7 +229,13 @@ static const char* statusText(const Game& game) {
             }
             return "Both mirrors are bouncing the beam. Keep turning them (Q / E) until it reaches the green sensor.";
         }
-        case GameState::Solved:      return "Sensor hit! Power is coming back...";
+        case GameState::CaseIntro:
+            return game.terminalNearby()
+                ? "Press T to use the terminal."
+                : "The turret has drifted to a new angle. Walk to the glowing terminal in the south-west corner and press T.";
+        case GameState::CaseClear:   return "Case cleared! Recalibrating the turret...";
+        case GameState::Solved:      return game.level().cases.empty() ? "Sensor hit! Power is coming back..."
+                                                                      : "All three cases cleared! Power is coming back...";
         case GameState::DoorOpening: return "The exit door is opening...";
         case GameState::DoorOpen:    return "The exit is open. Walk into the exit!";
         default:                     return "";
@@ -202,6 +250,9 @@ static const char* stateName(GameState s) {
         case GameState::DoorOpening:   return "DoorOpening";
         case GameState::DoorOpen:      return "DoorOpen";
         case GameState::LevelComplete: return "LevelComplete";
+        case GameState::CaseIntro:     return "CaseIntro";
+        case GameState::Question:      return "Question";
+        case GameState::CaseClear:     return "CaseClear";
     }
     return "?";
 }
@@ -251,10 +302,8 @@ int main(int argc, char** argv) {
     app.holdZ.interval = app.holdC.interval = 1.0f / 8.0f;       // sliding repeats about 8 times per second
 
     if (startLevel2) {                                           // development switch: skip the title, play Level 2
-        app.game.startTestLevel(level2());
-        app.testLevel = true;
-        captureMouse(window, app);
-        std::printf("development switch: Level 2 loaded (keys 1 / 2 / 3 choose the case)\n");
+        startLevel(window, app, 1);
+        std::printf("development switch: Level 2 started directly\n");
     }
 
     glEnable(GL_DEPTH_TEST);
@@ -283,7 +332,8 @@ int main(int argc, char** argv) {
         const Level& level = game.level();
 
         // The player can act only while a level is being played, not paused, and the mouse is captured.
-        const bool active = game.interactive() && !game.paused() && !app.showHelp && app.mouseCaptured;
+        const bool active = game.interactive() && !game.paused() && !app.showHelp && app.mouseCaptured
+                            && game.state() != GameState::Question;
 
         // ---- Walking and collision
         if (active) {
@@ -325,6 +375,9 @@ int main(int argc, char** argv) {
         if (ev.solved)        { std::printf("sensor hit: level solved\n"); audioPlay(Sfx::Success); }
         if (ev.doorOpening)   { std::printf("door opening\n");            audioPlay(Sfx::DoorSlide); }
         if (ev.levelComplete) { std::printf("level complete\n");          audioPlay(Sfx::Success); }
+        if (ev.caseCleared)   { std::printf("case %d cleared\n", game.caseIndex() + 1); audioPlay(Sfx::Success); }
+        if (ev.caseStarted)   { std::printf("case %d begins: the turret swings, go to the terminal\n", game.caseIndex() + 1); }
+        if (ev.levelLoaded)   { std::printf("next level loaded\n"); }
 
         // The laser hum plays while a level is being played (not on the title or ending screen, not paused).
         audioSetLaserHum(game.interactive() && !game.paused());
@@ -382,11 +435,12 @@ int main(int argc, char** argv) {
         drawDoor(level.door, game.doorOpenAmount());
         for (int i = 0; i < (int)game.mirrors().size(); ++i)
             drawMirror(game.mirrors()[i], i == app.targetMirror);   // targeted mirror gets a highlight frame
-        if (level.turret) drawTurret(game.emitter(), game.turretAimDeg(), time);   // Level 2: freestanding, swings
+        if (level.turret) drawTurret(game.emitter(), game.turretAimDeg(), game.laserOn(), time);   // Level 2: freestanding, swings
         else              drawEmitter(level.emitter, time);                        // Level 1: fixed on the wall
         for (size_t i = 0; i < level.sensors.size(); ++i)                          // lit while the beam touches it, and for good once solved
             drawSensor(level.sensors[i], game.solved() || game.sensors()[i].hit, time);
         drawLabProps(level, game.solved(), time);
+        drawTerminals(level, game.laserOn(), game.terminalNearby(), time);          // Level 2 terminal: amber waiting, green powered
         drawRails(game.mirrors());                                                 // rails of sliding mirrors
         for (const Mirror& m : game.mirrors())                                     // translucent panes LAST (blending, no depth writes)
             if (m.kind == MirrorKind::Splitter) drawSplitterGlass(m);
@@ -398,6 +452,15 @@ int main(int argc, char** argv) {
         if (app.showDebugDraw)
             drawDebug(level, game.mirrors(), game.beam(), game.hits(), game.doorOpenAmount());
 
+        // Which level button is the mouse over? (title screen only)
+        app.titleHover = -1;
+        if (game.state() == GameState::Title && !app.showHelp) {
+            double mx, my; int ww, wh;
+            glfwGetCursorPos(window, &mx, &my);
+            glfwGetWindowSize(window, &ww, &wh);
+            if (ww > 0 && wh > 0) app.titleHover = titleButtonAt(w, h, (float)(mx * w / ww), (float)(my * h / wh));
+        }
+
         hudBegin(w, h);
         const float cx = w * 0.5f;
         const float s  = uiScale(w, h);                              // text scale that fits this window
@@ -405,9 +468,9 @@ int main(int argc, char** argv) {
         if (app.showHelp) {
             drawHelpOverlay(w, h);                                   // H: controls and the law of reflection
         } else if (game.state() == GameState::Title) {
-            drawTitleScreen(w, h);
+            drawTitleScreen(w, h, app.titleHover);
         } else {
-            if (game.interactive() && app.mouseCaptured && !game.paused()) {
+            if (game.interactive() && app.mouseCaptured && !game.paused() && game.state() != GameState::Question) {
                 hudCrosshair(w, h, app.targetMirror >= 0);
                 if (app.targetMirror >= 0) {
                     char hint[120];
@@ -432,15 +495,20 @@ int main(int argc, char** argv) {
                 // Coaching / status line at the bottom, level name and help reminder at the top left.
                 hudParagraph(cx, h - 24.0f - 40.0f * s, w * 0.8f, statusText(game), s, 1.0f, 1.0f, 0.75f, true);
                 if (!app.showDebugText) {
-                    char top[140];
-                    if (app.testLevel)
-                        std::snprintf(top, sizeof(top), "LEVEL 2 TEST   case %d of 3 (keys 1 / 2 / 3)   turret aim %.0f deg   H = help",
-                                      game.caseIndex() + 1, game.turretAimDeg());
-                    else
+                    if (!game.level().cases.empty()) {                        // Level 2: case number, node states, hold bar
+                        bool a = game.sensors().size() > 0 && game.sensors()[0].hit;
+                        bool b = game.sensors().size() > 1 && game.sensors()[1].hit;
+                        drawLevel2Status(w, h, game.caseIndex() + 1, game.caseTotal(), a, b,
+                                         game.state() == GameState::Playing ? game.holdProgress() : 0.0f);
+                    } else {
+                        char top[140];
                         std::snprintf(top, sizeof(top), "Level %d: %s     H = help", game.levelIndex() + 1, game.level().name.c_str());
-                    hudText(10.0f, 10.0f, top, 0.9f * s, 0.8f, 0.8f, 0.8f);
+                        hudText(10.0f, 10.0f, top, 0.9f * s, 0.8f, 0.8f, 0.8f);
+                    }
                 }
             }
+            if (game.state() == GameState::Question)
+                drawQuestionOverlay(w, h, game.question().incidenceDeg, game.question().options, game.wrongAnswerShown());
             if (game.paused())                              drawPauseScreen(w, h);
             if (game.state() == GameState::LevelComplete)   drawEndingScreen(w, h);
         }
@@ -453,9 +521,10 @@ int main(int argc, char** argv) {
             hudText(8, y, line, 2.0f, 1.0f, 1.0f, 0.4f); y += step;
             std::snprintf(line, sizeof(line), "GPU %s", glRenderer ? glRenderer : "?");
             hudText(8, y, line, 2.0f, 0.9f, 0.9f, 0.9f); y += step;
-            std::snprintf(line, sizeof(line), "state %s%s   level %d   door %.2f   room light %.2f",
+            std::snprintf(line, sizeof(line), "state %s%s   level %d   case %d/%d   laser %s   door %.2f   room light %.2f",
                           stateName(game.state()), game.paused() ? " (paused)" : "",
-                          game.levelIndex() + 1, game.doorOpenAmount(), game.roomLight());
+                          game.levelIndex() + 1, game.caseIndex() + 1, game.caseTotal(), game.laserOn() ? "on" : "off",
+                          game.doorOpenAmount(), game.roomLight());
             hudText(8, y, line, 2.0f, 0.9f, 0.9f, 0.9f); y += step;
             std::snprintf(line, sizeof(line), "pos %.2f %.2f %.2f   yaw %.0f  pitch %.0f",
                           app.camera.pos.x, app.camera.pos.y, app.camera.pos.z,
@@ -466,8 +535,12 @@ int main(int argc, char** argv) {
                           game.sensorHitNow() ? "YES" : "no", game.solved() ? "YES" : "no");
             hudText(8, y, line, 2.0f, 1.0f, 0.5f, 0.5f); y += step;
             for (size_t i = 0; i < game.mirrors().size(); ++i) {
-                std::snprintf(line, sizeof(line), "mirror %d yaw %.0f  (solution %.0f)", (int)i,
-                              game.mirrors()[i].yawDeg, level.solutionYawDeg[i]);
+                if (i < level.solutionYawDeg.size())
+                    std::snprintf(line, sizeof(line), "mirror %d yaw %.0f  (solution %.0f)", (int)i,
+                                  game.mirrors()[i].yawDeg, level.solutionYawDeg[i]);
+                else
+                    std::snprintf(line, sizeof(line), "mirror %d yaw %.0f  slide %d / %d", (int)i,
+                                  game.mirrors()[i].yawDeg, game.mirrors()[i].slideStep, game.mirrors()[i].slideSteps);
                 hudText(8, y, line, 2.0f, 0.7f, 0.9f, 1.0f); y += step;
             }
             for (size_t i = 0; i < game.hits().size(); ++i) {

@@ -9,6 +9,7 @@
 #include "core/laser.h"
 #include "core/levels.h"
 #include "core/collision.h"
+#include "core/question.h"
 #include <cstdio>
 #include <cmath>
 #include <set>
@@ -171,7 +172,7 @@ static void testA9_levelData() {
 
     const Level& L2 = level2();
     CHECK(caseCount(L2) == 3);
-    CHECK(allLevels().size() == 1);                        // Level 2 is not in the play order yet
+    CHECK(allLevels().size() == 2 && &allLevels()[1] == &L2);   // the play order: Level 1, then Level 2
     CHECK(L2.mirrors.size() == 3 && L2.sensors.size() == 2);
     CHECK(L2.mirrors[0].kind == MirrorKind::Splitter && !L2.mirrors[0].hasRail());
     CHECK(L2.mirrors[1].hasRail() && L2.mirrors[2].hasRail());
@@ -301,6 +302,68 @@ static void testB_solver() {
     }
 }
 
+
+// ================================================================== Part C: furniture and the terminal question
+// C1. The furniture of Level 2 (terminal, turret pedestal) stays clear of every case's solution beams.
+static void testC_propsClearOfBeams() {
+    const Level& L = level2();
+    for (int c = 0; c < caseCount(L); ++c) {
+        std::vector<Sensor> sensors = L.sensors;
+        auto segs = traceLaser(caseEmitter(L, c), caseMirrors(L, c, true), laserBlockers(L, true), L.room, sensors);
+        CHECK(!segs.empty());
+        for (const Prop& p : L.props) {
+            Vec2 lo = toXZ(p.box.min) - Vec2{ 0.15f, 0.15f }, hi = toXZ(p.box.max) + Vec2{ 0.15f, 0.15f };
+            for (const LaserSegment& seg : segs) {
+                Vec2 a = toXZ(seg.a), b = toXZ(seg.b);
+                float len = length(b - a);
+                if (len < 1e-4f) continue;
+                float tIn, tOut;
+                bool hit = raySlab2D(a, normalize(b - a), lo, hi, tIn, tOut) && tOut > 0.0f && tIn < len;
+                if (hit) std::printf("    a prop is on the beam path in case %d\n", c + 1);
+                CHECK(!hit);
+            }
+        }
+    }
+}
+
+// C2. The terminal question: always valid, deterministic, and always uses the real angle.
+static void testC_questions() {
+    for (int i = 1; i <= 89; ++i) {
+        for (int seed = 0; seed < 10; ++seed) {
+            ReflectionQuestion q = makeReflectionQuestion(i, seed);
+            bool ok = q.correctIndex >= 0 && q.correctIndex <= 2 && q.options[q.correctIndex] == i && q.incidenceDeg == i;
+            for (int a = 0; a < 3; ++a) {
+                ok = ok && q.options[a] >= 1 && q.options[a] <= 179;                   // a believable angle
+                if (a != q.correctIndex) ok = ok && q.options[a] != i;                 // wrong options are never the right answer
+                for (int b = a + 1; b < 3; ++b) ok = ok && q.options[a] != q.options[b];   // no duplicates
+            }
+            if (!ok) std::printf("    bad question for incidence %d, seed %d\n", i, seed);
+            CHECK(ok);
+        }
+    }
+    // The same case always gives the same question...
+    ReflectionQuestion a = makeReflectionQuestion(35, 1), b = makeReflectionQuestion(35, 1);
+    CHECK(a.correctIndex == b.correctIndex && a.options[0] == b.options[0] && a.options[1] == b.options[1] && a.options[2] == b.options[2]);
+    // ...but the right answer is not always shown first
+    int firstSeen = makeReflectionQuestion(45, 0).correctIndex;
+    bool varies = false;
+    for (int seed = 1; seed < 10; ++seed) if (makeReflectionQuestion(45, seed).correctIndex != firstSeen) varies = true;
+    CHECK(varies);
+    // The wrong options are believable mistakes: for 35 degrees they come from { 55, 70, 18, 145 }
+    ReflectionQuestion q = makeReflectionQuestion(35, 0);
+    for (int k = 0; k < 3; ++k) {
+        if (k == q.correctIndex) continue;
+        int v = q.options[k];
+        CHECK(v == 55 || v == 70 || v == 18 || v == 145);
+    }
+    // The real incidence angle at the splitter in each case (matches the table in LEVEL2_PLAN.md)
+    const Level& L = level2();
+    CHECK(incidenceAtSplitterDeg(L, 0) == 45);
+    CHECK(incidenceAtSplitterDeg(L, 1) == 35);
+    CHECK(incidenceAtSplitterDeg(L, 2) == 55);
+    CHECK(incidenceAtSplitterDeg(allLevels()[0], 0) == 0);         // Level 1 has no splitter
+}
+
 // ==================================================================
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -319,6 +382,8 @@ int main() {
     run("A8 emitter muzzle and turret direction",           testA8_emitterHelpers);
     run("A9 level helpers and Level 2 data",                testA9_levelData);
     run("B  Level 2 solver, solvability and shortcut audit", testB_solver);
+    run("C1 Level 2 furniture is clear of the solution beams", testC_propsClearOfBeams);
+    run("C2 terminal question: valid, repeatable, real angle", testC_questions);
     std::printf(g_failures == 0 ? "\nALL LEVEL 2 TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
