@@ -70,6 +70,7 @@ add_executable(laser_escape
     src/ui/hud.cpp
     src/game/camera.cpp
     src/game/interaction.cpp
+    src/game/game.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)
 target_link_libraries(laser_escape PRIVATE game_core glfw OpenGL::GL)
@@ -102,6 +103,12 @@ target_include_directories(test_interaction PRIVATE src)
 target_link_libraries(test_interaction PRIVATE game_core)
 set_project_warnings(test_interaction)
 add_test(NAME interaction_tests COMMAND test_interaction)
+
+add_executable(test_game tests/test_game.cpp src/game/game.cpp)
+target_include_directories(test_game PRIVATE src)
+target_link_libraries(test_game PRIVATE game_core)
+set_project_warnings(test_game)
+add_test(NAME game_tests COMMAND test_game)
 
 # Camera maths has no OpenGL either, so it is tested the same way.
 add_executable(test_camera tests/test_camera.cpp src/game/camera.cpp)

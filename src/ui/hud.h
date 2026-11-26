@@ -18,6 +18,14 @@ void hudCrosshair(int width, int height, bool targeted);
 // Like hudText, but the line is centred horizontally on x.
 void hudTextCentered(float x, float y, const char* text, float scale, float r, float g, float b);
 
+// Darkens the whole screen with a black layer (alpha 0 = nothing, 1 = black).
+void hudDim(int width, int height, float alpha);
+
+// Word-wrapped text: lines are at most maxWidth pixels wide. If `centered`, x is
+// the centre line, otherwise the left edge. Returns the y just below the last line.
+float hudParagraph(float x, float y, float maxWidth, const char* text, float scale,
+                   float r, float g, float b, bool centered);
+
 // Draws one line of text with its top-left corner at (x, y) pixels.
 // `scale` enlarges the small built-in font (2 is comfortable to read).
 void hudText(float x, float y, const char* text, float scale, float r, float g, float b);

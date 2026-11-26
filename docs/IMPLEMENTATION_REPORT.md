@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`). It is the detailed source for the project report. Phase 2 (game state, door and win flow, animation polish, sound, HUD screens) will be added to it as those steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Step 11). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -286,6 +286,7 @@ Four test programs run with `ctest`; all pass in Release. They use an always-on 
 | `test_laser` (11 tests) | 1 yaw -45° turns +X into +Z; 2 the back of a mirror absorbs the beam; 3 the beam stops at a wall; 4 an obstacle blocks the beam; 5 sensor hit and miss (and `hit` is reset); 6 two mirrors in a chain; 7 the bounce cap stops a loop between facing mirrors; 8 **every level is solved by its solution angles and is not solved at its start angles**; 9 hit info: incidence equals reflection (45° and 60° cases, none for the back face); 10 lab props stay clear of the solution beam; 11 yaw wrapping |
 | `test_collision` | Push-out from a box face, a corner and from inside a box; room limits; sliding along a wall in 100 small diagonal steps; Level 1: pillar, closed door, open door (player can enter the alcove), and a mirror stand are solid |
 | `test_interaction` | 3D ray-box; `rayMirror` for an unturned mirror and for four yaw angles (ray along the normal hits at 1.85 m); misses above and beside a mirror; `findTargetedMirror`: nearest wins, 3 m range, blocked by a wall but not by a low crate; `HoldRepeat` gives 8 to 9 steps in one second at both 60 and 30 fps, none before the initial delay, none after release |
+| `test_game` (added in Step 11) | the game state machine, see section 16.1 |
 | `test_camera` | yaw 0 looks north, yaw 90° looks east, right vector, positive pitch looks up, pitch clamp at ±85°, yaw wraps into (-π, π], W moves north, D moves east at 3 m/s, diagonal speed equals straight speed |
 
 **Clean-clone check (Step 10):** a fresh `git clone` into a new folder configured, built in Release, passed all four test programs and started the game on the Intel GPU.
@@ -408,5 +409,45 @@ One commit per step, in the student's wording (oldest first):
 | F | Toggle the flashlight |
 | R | Reset the mirrors |
 | F3 / F4 | Debug text / debug drawing |
-| L | Fade the room light (temporary test key) |
+| P | Pause (added in Step 11) |
+| Enter | Start / play again (added in Step 11) |
 | Esc | Release the mouse; press again to quit |
+
+---
+
+## 16. Phase 2 implementation log
+
+### 16.1 Step 11: game state, level flow and screens
+
+**Module:** `src/game/game.h/.cpp`, class `Game`. It contains no OpenGL, so the whole flow is unit tested (`tests/test_game.cpp`). `main.cpp` only connects the window, input and drawing to it.
+
+**State machine** (PLAN.md section 9.7):
+
+```
+Title --start--> Playing --sensor hit--> Solved --0.8 s--> DoorOpening --2 s--> DoorOpen
+DoorOpening / DoorOpen --player enters the exit zone--> next level (Playing)  or  LevelComplete
+LevelComplete --Enter--> Playing (level 1)
+```
+
+- **Latching:** the first time the traced beam reaches the sensor, `solved_` becomes true and stays true even if a mirror is turned away afterwards. The live state (`sensorHitNow`) is still available, because the beam glow uses it.
+- **Solved beat:** a short 0.8 s pause (sensor glows, beacon and control panel turn green), then the door starts.
+- **Door and light:** for 2 s, `openAmount = smoothstep(t / 2)` slides the door up by its own height, and the room light level follows `smoothstep(t)`. The door box stops blocking the player once `openAmount > 0.9` (the same rule as `playerBlockers`), and stops blocking the beam at 0.5.
+- **Exit:** when the player's centre is inside the exit zone (x in [-0.6, 0.6], z in [4.3, 4.9]) while the door is opening or open, the next level is loaded, or the ending is shown after the last level. The room stays lit on the ending screen.
+- **Data-driven levels:** `loadLevel(index)` works for any entry of `allLevels()`; adding a level means adding data only.
+- **Pause:** `worldTime` (used for the fan, beacon, beam pulse and every animation) and the door only advance while not paused, so pausing freezes the whole world. Walking, looking, aiming and turning mirrors are disabled while paused. R restarts the level even from the pause screen.
+- **Reset (R):** mirrors back to their start angles, sensor unlatched, door closed, light off, player back at the spawn point.
+- **Events:** `update()` returns a `GameEvents` record (solved, doorOpening, levelLoaded, levelComplete) that is printed to the console now and will trigger sounds in Step 13.
+- **Per-frame order:** input and movement, collision, aiming and Q / E, `game.update` (traces the laser, advances the state), spawn handling, drawing.
+
+**Screens (minimal versions, polished in Step 14):**
+- **Title:** the room as a backdrop, dimmed, with the game name, "An interactive optics trainer", the story line, "Click or press ENTER to start" and the key summary. The mouse is free until the game starts.
+- **Status line** at the bottom while playing: the level hint, then "Sensor hit! Power is coming back...", "The exit door is opening...", "The exit is open. Walk into the exit!".
+- **Paused:** dimmed screen with "PAUSED".
+- **Ending:** "Power restored. You escaped!" and "Press ENTER to play again".
+- New HUD helpers: `hudDim` (transparent black layer) and `hudParagraph` (word-wrapped, optionally centred text).
+
+**Tests** (`test_game`, about 70 checks): starts on the title screen and ignores everything there; level 1 is not solved at the start; mirror turning and reset; solving through Solved, DoorOpening and DoorOpen with each event firing once; the solve stays latched when a mirror is turned away; door and light never go backwards; walking into the exit zone does nothing before the door is open and finishes the level after; the room stays lit on the ending; restart after the ending; pause freezes the door, the clock and mirror turning, and resume continues; reset works from pause; pause is ignored on the title screen.
+
+**Controls added:** Enter or click (start), P (pause), Enter at the ending (play again). The temporary L key was removed because the solve now drives the light.
+
+**Known limitation:** the open door's top rises above the ceiling plane and is hidden by it, so it looks like a raised portcullis. Step 12 will check how it looks and refine it if needed.

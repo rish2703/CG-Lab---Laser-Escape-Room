@@ -2,10 +2,11 @@
 #include "ui/hud.h"
 #include "gfx/gl.h"
 #include "stb_easy_font.h"      // third_party/stb_easy_font.h (header only, no setup needed)
+#include <string>
 
 void hudBegin(int width, int height) {
     // Save lighting/depth/colour state, then turn lighting and depth test off for 2D drawing.
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT);   // colour buffer bit: blend function
     glDisable(GL_LIGHTING);
     glDisable(GL_DEPTH_TEST);
 
@@ -56,6 +57,46 @@ void hudCrosshair(int width, int height, bool targeted) {
         glEnd();
     }
     glLineWidth(1.0f);
+}
+
+void hudDim(int width, int height, float alpha) {
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);      // normal transparency
+    glColor4f(0.0f, 0.0f, 0.0f, alpha);
+    glBegin(GL_QUADS);
+    glVertex2f(0, 0);
+    glVertex2f((float)width, 0);
+    glVertex2f((float)width, (float)height);
+    glVertex2f(0, (float)height);
+    glEnd();
+    glDisable(GL_BLEND);
+}
+
+float hudParagraph(float x, float y, float maxWidth, const char* text, float scale,
+                   float r, float g, float b, bool centered) {
+    const float lineHeight = 13.0f * scale;
+    std::string line, word;
+    std::string all = text;
+    all.push_back(' ');                                       // makes the last word end like the others
+
+    auto flush = [&]() {
+        if (line.empty()) return;
+        if (centered) hudTextCentered(x, y, line.c_str(), scale, r, g, b);
+        else          hudText(x, y, line.c_str(), scale, r, g, b);
+        y += lineHeight;
+        line.clear();
+    };
+    for (char c : all) {
+        if (c != ' ') { word.push_back(c); continue; }
+        if (word.empty()) continue;
+        std::string trial = line.empty() ? word : line + " " + word;
+        if (!line.empty() && (float)stb_easy_font_width((char*)trial.c_str()) * scale > maxWidth)
+            flush();                                          // the word does not fit: start a new line
+        line = line.empty() ? word : line + " " + word;
+        word.clear();
+    }
+    flush();
+    return y;
 }
 
 void hudTextCentered(float x, float y, const char* text, float scale, float r, float g, float b) {

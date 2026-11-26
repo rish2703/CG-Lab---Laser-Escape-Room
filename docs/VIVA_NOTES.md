@@ -91,3 +91,13 @@ Short explanations per module, added after each step.
 - **Rotation:** Q/E change `yawDeg` by 5°; the same `yawDeg` is used by `traceLaser` and by `drawMirror`, so the beam always matches the picture. Yaw is wrapped into (−180°, 180°].
 - **Event-driven + polled input:** the key press callback gives the first step (a very quick tap cannot be missed); polling `glfwGetKey` each frame with `HoldRepeat` gives smooth repeat at 12 steps/s, independent of frame rate and of the operating system's key-repeat setting.
 - **Why exact angles are needed:** reflecting doubles any angle error, so one 5° step off turns the beam 10° and it misses the next mirror or the sensor 6–7 m away.
+
+## Step 11 - Game state and level flow (src/game/game.cpp)
+
+- **State machine (behaviour modelling, Unit V):** Title, Playing, Solved, DoorOpening, DoorOpen, LevelComplete. Each frame `update` decides the next state from the current one, the laser result and the player position.
+- **Why the sensor latches:** the puzzle is "solved" once; moving a mirror afterwards must not close the door again. `solved_` is set once and only cleared by a reset.
+- **Door easing:** `openAmount = smoothstep(t / 2 s)` = 3t^2 - 2t^3: slow start, fast middle, slow end. The door is drawn translated up by `openAmount x height`, and removed from collision once `openAmount > 0.9`.
+- **Pause:** the game keeps its own clock (`worldTime`) that stops while paused; everything animated uses it, so the whole world freezes, not just the movement.
+- **Game logic is separate from OpenGL,** so it can be unit tested without a window. `main.cpp` only reads the game state and draws it.
+- **Data-driven levels:** `loadLevel(index)` copies the level's mirrors and door into the game; a new level is only data in `levels.cpp`, and the solvability test (test 8) checks it automatically.
+- **Exit check:** a point-in-rectangle test of the player's centre against the exit zone (a simple form of trigger detection).

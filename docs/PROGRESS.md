@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 10 - Phase 1 integration and demo (done, commit tagged `phase1`, waiting for the student to confirm)
-**Next step:** 11 - Game state, level flow and screens (Phase 2)
+**Current step:** 11 - Game state, level flow and screens (done, waiting for the student to confirm)
+**Next step:** 12 - Animation and effects
 
 ## Machine
 
@@ -57,6 +57,13 @@
 - Phase 1 material is in `docs/phase1/` (architecture.svg, laser_flowchart.svg, PHASE1_NOTES.md with slides, demo script, screenshot checklist). The student still has to take the screenshots and record the backup video.
 - Tag `phase1` is local; the student pushes it with `git push origin phase1` when ready.
 
+- Game logic is `game/game.cpp` (class `Game`, no OpenGL, tests in `tests/test_game.cpp`): states Title, Playing, Solved (0.8 s beat), DoorOpening (2 s, smoothstep), DoorOpen, LevelComplete. The sensor LATCHES (`solved()`), the door lifts by its own height and stops blocking the player at openAmount > 0.9, the room light fades in over the same 2 s (`roomLight()`), walking into `exitZone` loads the next level or shows the ending. `update()` traces the laser, so `beam()`, `hits()` and `sensorHitNow()` come from the game. `GameEvents` (solved, doorOpening, levelLoaded, levelComplete) are returned by `update()` for logs now and sounds in Step 13.
+- Level loading is data-driven (`loadLevel(index)` over `allLevels()`): adding Level 2 needs data only. Not unit tested with a second level because only one exists.
+- `worldTime()` stops while paused, so pausing also freezes the fan, beacon and beam pulse. Paused: no walking, looking, aiming or mirror turning.
+- Controls now: Enter or click starts, P pause, R reset the level (also from pause), Enter at the ending plays again. The temporary L key is GONE. Title and ending screens and the status/hint line are minimal versions made with `hudDim` and `hudParagraph`; Step 14 polishes them (story paragraph, optics readout, real-world line, help overlay).
+- Because the title screen shows first, the mouse starts free and is captured on start.
+- The open door's top rises above the ceiling plane and is hidden by it; it looks like a raised portcullis. Revisit in Step 12 if it looks wrong.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -75,3 +82,4 @@
 - Step 8: live laser beam rendering, mirror-hit/lens/sensor glows, HUD text, F3 overlay, F4 debug drawing, temporary mirror keys, test 11.
 - Step 9: mirror targeting (picking in local space), Q/E rotation with hold-to-repeat, highlight, crosshair; new `test_interaction` (4 test programs pass).
 - Step 10: integration review, beam-to-sensor fix, minimised-window guard, clean-clone build and all 4 test programs pass, Phase 1 diagrams and notes, tag `phase1`.
+- Step 11: game state machine, latched sensor, door slide and light fade, exit zone, ending, reset, pause, title screen; new `test_game` (5 test programs pass).
