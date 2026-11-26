@@ -709,3 +709,11 @@ CaseIntro  (mirrors at the case's start poses, turret swings, laser OFF, termina
 **Three scripted play-throughs (`tests/test_game.cpp`).** One Game object plays Level 2 three times in a row: a plain run, a run with a wrong answer, R in the middle of case 1 and a pause, and another plain run. After each ending the game returns to the title and the next run starts from case 1 with the laser off and the start poses restored.
 
 **What is not verified.** The feel of the controls and the real time a person needs. The student's own three play-throughs remain; the tag can be moved if bugs are found. Result: 8 of 8 test programs pass.
+
+## 18. Step 15: polish and checks
+
+- **Resize and minimise:** the viewport and the aspect ratio are read from the framebuffer every frame, and a minimised window (size 0) skips drawing, so resizing needed no change.
+- **Full screen (new):** F11 calls `glfwSetWindowMonitor` with the primary monitor's video mode; leaving full screen restores the remembered window position and size. Not tested on a second monitor.
+- **Frame rate:** the delta time is clamped to 0.05 s and vsync is on; F3 shows the measured FPS. I could not measure it on a screen myself, so the student should note the F3 value in the report.
+- **Clean clone:** `git clone` into a new folder, configure, build in Release, 8 of 8 tests pass, and the executable starts on the Intel UHD GPU with audio ready.
+- **Not verified by me:** three full human play-throughs of both levels.
