@@ -150,3 +150,4 @@
 - L2-3: Level 2 case flow (intro, terminal question, align, 0.5 s hold, clear, next case), question generator, terminal prop, Level 2 HUD, four new sounds, Level 1 -> Level 2 transition, and level select on the title screen (extra request); 7 test programs pass.
 - L2-4: Level 2 network-lab dressing (racks with LEDs, workbench, optical table, cable trays), laser-blocking props, status panel screen on both levels, layout test (8 test programs pass). Level 1 exit squeeze reported, not changed.
 - Level 1 pillar made thinner (z 2.7..3.3) so the exit is no longer a tight squeeze; collision test now reads the pillar from the level data.
+- L2-5: effort and forgiveness analysis of each case (test D in `test_level2`) and three consecutive scripted Level 2 play-throughs (game test); no tuning was needed. 8 test programs pass. Tag `level2` (local). The student's own three real play-throughs are still to be done by hand.

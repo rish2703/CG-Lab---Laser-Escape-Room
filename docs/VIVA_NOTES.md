@@ -175,3 +175,11 @@ Short explanations per module, added after each step.
 - **Flood fill (breadth-first search) on a grid:** cut the floor into cells, mark the cells where the player circle fits, then spread from the spawn cell to its neighbours with a queue. Whatever is not reached cannot be walked to. A finer grid finds narrow gaps that a coarse grid misses (10 cm missed the 0.1 m slack in Level 1).
 - **Clearance:** two obstacles leave room for a circle of radius r only if the gap between them is more than 2r. Level 1's pillar and alcove leave a gap of 0.5 m against a 0.6 m wide player, so the exit is reachable only through a diagonal squeeze.
 - **One batch for many small shapes:** the optical table's hole grid is a single `glBegin(GL_QUADS)` with hundreds of tiny squares instead of hundreds of separate objects.
+
+## Level 2, step L2-5 - Tuning and play-testing (tests/test_level2.cpp part D, tests/test_game.cpp)
+
+- **Measuring "fiddly" instead of guessing.** For each case the test finds the pair of mirror poses that lights both nodes with the fewest key presses from the case's start state (turn presses = angle difference / 5 degrees, slide presses = difference in rail steps). It also counts how many neighbouring poses (within one turn step and one slide step) still work: that is the forgiveness.
+- **Numbers found:** fewest presses 20 / 12 / 11 for cases 1 / 2 / 3; an informed player needs roughly 25 s per case; 2 to 4 neighbouring poses around each solution also work, so the player never has to hit one single pixel-perfect pose.
+- **Tuning order from the plan** (only used if a case is too hard): first move the node closer or raise its radius to 0.5, then allow 2.5 degree steps, only then change the case angles. None was needed.
+- **Honest limit:** the time is an estimate from key-repeat rates, not a measurement of a human. The real check is the student's own play-through.
+- **Three play-throughs as a test:** one Game object is played three times in a row (plain; wrong answer + R in the middle + pause; plain again) to prove nothing is left over from a previous run (case number, laser, solved flag, mirror poses).

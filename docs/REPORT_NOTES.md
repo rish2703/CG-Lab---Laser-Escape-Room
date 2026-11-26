@@ -53,3 +53,14 @@ Raw material for the project report and presentations.
 - Good for the testing chapter: the layout test (flood fill on a 5 cm grid) and how it exposed a tight squeeze in Level 1 that a coarser grid could not even see.
 - Tests: `ctest` runs 8 test programs (new: `test_layout`), all pass.
 - Design iteration worth a line in the report: automated layout testing found that Level 1's pillar left only a 0.5 m gap (player 0.6 m wide); the pillar was made 0.6 m deep (PLAN.md: 1 m) and the test now confirms a comfortable path.
+
+## Level 2 screenshots to take (consolidated)
+
+- [ ] Level 2 from the spawn point: network lab, turret, rails, racks
+- [ ] Terminal question screen (case 1, 45 degrees) and the wrong-answer message
+- [ ] Beam splitter with the beam splitting in two (one beam to each mirror)
+- [ ] Case 1 solved: both nodes lit, hold bar full
+- [ ] Case-clear flash (green LEDs) and case 2 / case 3 start states
+- [ ] Level 2 status panel NO POWER and POWER ON
+- [ ] Ending screen
+- [ ] Test output: `ctest` 8/8 and the printed effort numbers of `level2_tests` (20 / 12 / 11 key presses)

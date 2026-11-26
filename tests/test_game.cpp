@@ -477,6 +477,56 @@ int main() {
         CHECK(h.takeSpawnRequest());
     }
 
+    {
+        // L2-5: three consecutive play-throughs of Level 2 on ONE Game object, each played differently.
+        // Nothing may be left over from a previous run (case number, laser, solved flag, mirror poses).
+        Game h;
+        for (int run = 0; run < 3; ++run) {
+            h.startGame(1);
+            CHECK(h.levelIndex() == 1 && h.state() == GameState::CaseIntro);
+            CHECK(h.caseIndex() == 0 && !h.laserOn() && !h.solved());
+            CHECK(near(h.mirrors()[1].yawDeg, -90.0f) && h.mirrors()[1].slideStep == 5);   // case 1 start poses
+            for (int i = 0; i < 20; ++i) h.update(0.05f, L2_AWAY);
+
+            if (run == 1) {                                  // run 2: a wrong answer first, then R in the middle of case 1
+                h.update(0.05f, TERM_NEAR);
+                CHECK(h.openTerminal());
+                const ReflectionQuestion q = h.question();
+                CHECK(h.answerQuestion((q.correctIndex + 1) % 3) == 0 && !h.laserOn());
+                CHECK(h.answerQuestion(q.correctIndex) == 1);
+                h.update(0.05f, L2_AWAY);
+                h.turnMirror(1, 15.0f); h.slideMirror(2, -3);
+                h.resetLevel();                              // only the current case is reset
+                CHECK(h.state() == GameState::Playing && h.laserOn() && h.caseIndex() == 0);
+                CHECK(near(h.mirrors()[1].yawDeg, -90.0f) && h.mirrors()[2].slideStep == 15);
+                alignCase(h, 0);                             // the answer given earlier still counts
+                for (int i = 0; i < 60 && h.state() == GameState::Playing; ++i) h.update(0.05f, L2_AWAY);
+                CHECK(h.state() == GameState::CaseClear);
+                for (int i = 0; i < 80 && h.state() == GameState::CaseClear; ++i) h.update(0.05f, L2_AWAY);
+                // cases 2 and 3 as usual
+                for (int c = 1; c < 3; ++c) {
+                    CHECK(h.state() == GameState::CaseIntro && h.caseIndex() == c);
+                    for (int i = 0; i < 20; ++i) h.update(0.05f, L2_AWAY);
+                    powerOn(h);
+                    if (c == 2) { h.togglePause(); h.togglePause(); }      // pausing in the middle changes nothing
+                    alignCase(h, c);
+                    for (int i = 0; i < 60 && h.state() == GameState::Playing; ++i) h.update(0.05f, L2_AWAY);
+                    if (c == 1) for (int i = 0; i < 80 && h.state() == GameState::CaseClear; ++i) h.update(0.05f, L2_AWAY);
+                }
+                CHECK(h.state() == GameState::Solved);
+                for (int i = 0; i < 200 && h.state() != GameState::DoorOpen; ++i) h.update(0.05f, L2_AWAY);
+                CHECK(h.state() == GameState::DoorOpen);
+            } else {
+                playLevel2ToDoorOpen(h);
+            }
+
+            GameEvents e = h.update(0.05f, { 0.0f, 4.6f });
+            CHECK(e.levelComplete && h.state() == GameState::LevelComplete);
+            h.returnToTitle();                               // the ending leads back to the title screen
+            CHECK(h.state() == GameState::Title);
+        }
+    }
+
     std::printf(g_failures == 0 ? "ALL GAME TESTS PASSED\n" : "%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

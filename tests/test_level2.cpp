@@ -364,6 +364,75 @@ static void testC_questions() {
     CHECK(incidenceAtSplitterDeg(allLevels()[0], 0) == 0);         // Level 1 has no splitter
 }
 
+
+// ================================================================== Part D: how hard is each case for a human?
+// Number of 5 degree key presses to turn from yaw `from` to yaw `to` (the short way round).
+static int turnPresses(float from, float to) { return (int)std::lround(std::fabs(wrapYawDeg(to - from)) / 5.0f); }
+
+// Rough seconds to make n presses of one key: the key is held, the first repeat comes after 0.25 s and then
+// the key repeats `rate` times per second (turning: 12, sliding: 8).
+static float heldSeconds(int n, float rate) { return n <= 0 ? 0.0f : 0.25f + (float)n / rate; }
+
+// For every case: from the case's START state, what is the fewest key presses that lights both nodes, how long
+// would an informed player need, and how forgiving is that solution (do neighbouring poses work too)?
+// The plan asks for "each case solvable in under about 2 minutes" and "not too fiddly".
+static void testD_effort() {
+    const Level& L = level2();
+    const std::vector<Box> blockers = laserBlockers(L, true);
+    const Mirror splitter = L.mirrors[0], m1 = L.mirrors[1], m2 = L.mirrors[2];
+    const std::vector<Pose> poses1 = allPoses(m1), poses2 = allPoses(m2);
+
+    for (int c = 0; c < caseCount(L); ++c) {
+        const Emitter e = caseEmitter(L, c);
+        const std::vector<Mirror> start = caseMirrors(L, c, false);
+
+        std::vector<Pose> s1, s2;
+        for (const Pose& p : poses1) if (trace(L, e, { splitter, posed(m1, p) }, blockers).a) s1.push_back(p);
+        for (const Pose& p : poses2) if (trace(L, e, { splitter, posed(m2, p) }, blockers).b) s2.push_back(p);
+
+        int bestPresses = 1 << 30;
+        Pose best1{}, best2{};
+        int turns1 = 0, slides1 = 0, turns2 = 0, slides2 = 0;
+        for (const Pose& p1 : s1)
+            for (const Pose& p2 : s2) {
+                Lit r = trace(L, e, { splitter, posed(m1, p1), posed(m2, p2) }, blockers);
+                if (!(r.a && r.b)) continue;
+                int t1 = turnPresses(start[1].yawDeg, p1.yaw), sl1 = std::abs(p1.slide - start[1].slideStep);
+                int t2 = turnPresses(start[2].yawDeg, p2.yaw), sl2 = std::abs(p2.slide - start[2].slideStep);
+                if (t1 + sl1 + t2 + sl2 < bestPresses) {
+                    bestPresses = t1 + sl1 + t2 + sl2;
+                    best1 = p1; best2 = p2; turns1 = t1; slides1 = sl1; turns2 = t2; slides2 = sl2;
+                }
+            }
+
+        // Forgiveness: how many single-mirror poses within one yaw step and one slide step of the best pose also work?
+        auto near1 = [&](const std::vector<Pose>& list, const Pose& p) {
+            int n = 0;
+            for (const Pose& q : list)
+                if (std::fabs(wrapYawDeg(q.yaw - p.yaw)) <= 5.01f && std::abs(q.slide - p.slide) <= 1) ++n;
+            return n;
+        };
+        int forgiving1 = near1(s1, best1), forgiving2 = near1(s2, best2);
+
+        // An informed player: walk to the terminal and back (about 5 s), read and answer the question (6 s), then
+        // for each mirror aim (2 s) + turn + slide, then fine-tune (3 s each), hold 0.5 s and the 1.6 s celebration.
+        float seconds = 5.0f + 6.0f
+                      + 2.0f + heldSeconds(turns1, 12.0f) + heldSeconds(slides1, 8.0f) + 3.0f
+                      + 2.0f + heldSeconds(turns2, 12.0f) + heldSeconds(slides2, 8.0f) + 3.0f
+                      + 0.5f + 1.6f;
+
+        std::printf("    case %d: fewest key presses from the start = %d (M1: %d turns + %d slides, M2: %d turns + %d slides)\n",
+                    c + 1, bestPresses, turns1, slides1, turns2, slides2);
+        std::printf("             informed player: about %.0f s;  forgiveness: %d poses around M1's solution and %d around M2's also work\n",
+                    seconds, forgiving1, forgiving2);
+
+        CHECK(bestPresses < (1 << 30));
+        CHECK(bestPresses >= 6);            // the start state is not a trivial tweak away from the solution
+        CHECK(seconds <= 60.0f);            // well inside the plan's "under about 2 minutes" for an informed player
+        CHECK(forgiving1 >= 2 && forgiving2 >= 2);   // the solution is not a single pixel-perfect pose
+    }
+}
+
 // ==================================================================
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -384,6 +453,7 @@ int main() {
     run("B  Level 2 solver, solvability and shortcut audit", testB_solver);
     run("C1 Level 2 furniture is clear of the solution beams", testC_propsClearOfBeams);
     run("C2 terminal question: valid, repeatable, real angle", testC_questions);
+    run("D  effort and forgiveness of each Level 2 case", testD_effort);
     std::printf(g_failures == 0 ? "\nALL LEVEL 2 TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

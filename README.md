@@ -51,3 +51,7 @@ Current progress is tracked in `docs/PROGRESS.md`.
 ## Project layout
 
 See `PLAN.md` section 7. Third-party code and licences are listed in `CREDITS.md`.
+
+## Level 2 (Recalibration)
+
+Level 2 is a network lab. A beam splitter divides the laser into two beams; each beam must reach its own node. Use T at the terminal to answer a reflection question, then slide (Z / C) and turn (Q / E) the two rail mirrors until both nodes stay lit for half a second. There are three cases; R resets only the current case.
