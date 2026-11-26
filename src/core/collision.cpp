@@ -51,6 +51,51 @@ bool raySlab2D(Vec2 P, Vec2 d, Vec2 bmin, Vec2 bmax, float& tEnter, float& tExit
     return true;
 }
 
+// Same slab idea as raySlab2D, with three slabs (x, y, z).
+bool rayBox3D(Vec3 o, Vec3 d, Vec3 bmin, Vec3 bmax, float& tEnter, float& tExit) {
+    const float p[3]  = { o.x, o.y, o.z };
+    const float dd[3] = { d.x, d.y, d.z };
+    const float lo[3] = { bmin.x, bmin.y, bmin.z };
+    const float hi[3] = { bmax.x, bmax.y, bmax.z };
+    float t0 = -std::numeric_limits<float>::infinity();
+    float t1 =  std::numeric_limits<float>::infinity();
+    for (int a = 0; a < 3; ++a) {
+        if (std::fabs(dd[a]) < 1e-8f) {
+            if (p[a] < lo[a] || p[a] > hi[a]) return false;   // parallel to this slab and outside it
+        } else {
+            float ta = (lo[a] - p[a]) / dd[a];
+            float tb = (hi[a] - p[a]) / dd[a];
+            if (ta > tb) std::swap(ta, tb);
+            t0 = std::max(t0, ta);
+            t1 = std::min(t1, tb);
+            if (t0 > t1) return false;
+        }
+    }
+    tEnter = t0;
+    tExit  = t1;
+    return true;
+}
+
+// Mirror local axes (PLAN.md section 8): local x = tangent (cos th, 0, -sin th),
+// local z = normal (sin th, 0, cos th), local y = world y. Taking dot products
+// with these axes converts a world vector into the mirror's frame.
+bool rayMirror(Vec3 eye, Vec3 dir, const Mirror& m, float& tHit) {
+    float th = radians(m.yawDeg);
+    Vec3 tx = {  std::cos(th), 0.0f, -std::sin(th) };
+    Vec3 nz = {  std::sin(th), 0.0f,  std::cos(th) };
+
+    Vec3 o  = eye - m.pos;                                   // origin relative to the mirror centre
+    Vec3 lo = { dot(o, tx),   o.y,   dot(o, nz) };           // ray origin in the mirror's frame
+    Vec3 ld = { dot(dir, tx), dir.y, dot(dir, nz) };         // ray direction in the mirror's frame
+
+    Vec3 half = { m.width * 0.5f, m.height * 0.5f, 0.15f };  // 0.15 = half thickness (generous, easier to aim)
+    float tIn, tOut;
+    if (!rayBox3D(lo, ld, half * -1.0f, half, tIn, tOut)) return false;
+    if (tOut < 0.0f) return false;                           // the box is behind us
+    tHit = tIn > 0.0f ? tIn : 0.0f;
+    return true;
+}
+
 // Circle vs box. The point of the box closest to the circle centre is the
 // centre clamped into the box. If that point is closer than r, they overlap;
 // the circle is pushed away from it along the line joining them (the contact normal).

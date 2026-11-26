@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 8 - Laser rendering (done, waiting for the student to confirm)
-**Next step:** 9 - Mirror targeting and rotation
+**Current step:** 9 - Mirror targeting and rotation (done, waiting for the student to confirm)
+**Next step:** 10 - Phase 1 integration and demo
 
 ## Machine
 
@@ -46,8 +46,11 @@
 - Beam rendering: `gfx/laser_render.cpp` `drawLaser(emitter, segments, hits, sensorHit, eye, time)`: camera-facing quads, additive blending (SRC_ALPHA, ONE), depth test on, depth writes off, two passes (glow w=0.06 a=0.25, core w=0.012) plus radial glow spots at the lens, each mirror hit and the end of the beam (big green-white on the sensor).
 - `traceLaser` runs EVERY frame in `main.cpp` on `app.mirrors` (a working copy of the level's mirrors; R resets it). The door blocks the beam while `doorOpenAmount < 0.5`.
 - HUD text helper `ui/hud.cpp` (hudBegin/hudText/hudEnd, stb_easy_font). F3 = debug text, F4 = debug drawing (`gfx/debug_draw.cpp`: collision boxes cyan, mirror normals yellow, beam segments green, hit points red).
-- TEMPORARY keys in `main.cpp` (remove in Step 9): Z/X rotate mirror 0, C/V rotate mirror 1 (5 degrees per press, hold repeats at the OS key-repeat rate), L fades the room light.
-- Solving by hand (start 30/-30): mirror 0 needs -165 deg (33 presses of Z) to reach -135; mirror 1 needs +75 deg (15 presses of V) to reach 45.
+- Temporary Z/X/C/V mirror keys from Step 8 are GONE. Only the temporary L (room light fade) key remains until Step 11.
+- Aiming: `rayMirror` (core/collision.cpp) moves the ray into the mirror's local frame and does a 3D slab test against a 1.2 x 1.6 x 0.3 box; `findTargetedMirror` (game/interaction.cpp) returns the nearest mirror within 3 m not hidden by the pillar, alcove walls or closed door (3D, so low furniture does not hide a mirror). Targeted mirror: yellow frame + green crosshair + hint text.
+- Rotation: Q = +5 deg (counter-clockwise seen from above), E = -5 deg (clockwise), one step on the key press (key callback) and `HoldRepeat` adds 12 steps/s after a 0.25 s delay. Yaw wraps into (-180, 180]. R resets the mirrors.
+- Solving by hand (start 30/-30): mirror A (north-west one at z = 3) needs -165 deg = 33 presses of E to reach -135; mirror B needs +75 deg = 15 presses of Q to reach 45. Only the exact solution angles reach the sensor (an error of one step already misses), which is intended.
+- Crosshair and the targeting hint are in `ui/hud.cpp` (`hudCrosshair`, `hudTextCentered`); the final HUD (help overlay, pause, title/ending screens) is Step 14.
 - `wrapYawDeg()` is in `core/types.h` (test 11). Sensor glows when hit, but there is no latch yet (Step 11).
 
 ## Known issues
@@ -65,3 +68,4 @@
 - Step 6: ambient + flashlight + room light with fade, F toggles the flashlight, L (temporary) tests the room light.
 - Step 7: proper mirrors, emitter, sensor, door bands, lab dressing (desk+monitor, crates, control panel+beacon, pipes, ceiling fan, exit markers), new draw shapes (ring, dome), test 10.
 - Step 8: live laser beam rendering, mirror-hit/lens/sensor glows, HUD text, F3 overlay, F4 debug drawing, temporary mirror keys, test 11.
+- Step 9: mirror targeting (picking in local space), Q/E rotation with hold-to-repeat, highlight, crosshair; new `test_interaction` (4 test programs pass).

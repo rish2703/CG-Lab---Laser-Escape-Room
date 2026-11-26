@@ -12,6 +12,12 @@ void hudBegin(int width, int height);
 // Restores the 3D state saved by hudBegin.
 void hudEnd();
 
+// Crosshair in the middle of the screen. `targeted` = a mirror is under it (drawn green).
+void hudCrosshair(int width, int height, bool targeted);
+
+// Like hudText, but the line is centred horizontally on x.
+void hudTextCentered(float x, float y, const char* text, float scale, float r, float g, float b);
+
 // Draws one line of text with its top-left corner at (x, y) pixels.
 // `scale` enlarges the small built-in font (2 is comfortable to read).
 void hudText(float x, float y, const char* text, float scale, float r, float g, float b);

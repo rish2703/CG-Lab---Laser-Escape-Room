@@ -30,3 +30,5 @@ Raw material for the project report and presentations.
 - Tests: test 10 (props clear of the solution beam) added; 3 test programs, all pass.
 - [ ] Step 8: screenshots of the beam: leaving the emitter, bouncing off mirror A, reaching the sensor (green glow); same view with F4 debug drawing; F3 overlay
 - Tests: test 11 (yaw wrapping) added.
+- [ ] Step 9: screenshots of a targeted mirror (yellow frame, green crosshair, hint) and the beam before/after turning it
+- Tests: new `test_interaction` (3D ray-box, mirror picking at several yaws, targeting nearest/range/occlusion, hold-to-repeat at 60 and 30 fps). `ctest` runs 4 test programs, all pass.

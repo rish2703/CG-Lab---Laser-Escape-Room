@@ -81,3 +81,13 @@ Short explanations per module, added after each step.
 - **Frame order:** clear → projection → view → lights → opaque objects → beam (blended) → debug drawing → HUD text.
 - **HUD:** `glOrtho(0, w, h, 0, -1, 1)` gives pixel coordinates with y downward; lighting and depth test are disabled; the previous state is restored with `glPushAttrib/glPopAttrib` and matrix push/pop.
 - **F4 debug drawing** shows the normals, hit points and collision boxes, so a wrong beam direction can be diagnosed by looking (e.g. normal and tangent swapped).
+
+## Step 9 - Mirror targeting and rotation (src/core/collision.cpp, src/game/interaction.cpp)
+
+- **Picking = casting a ray from the eye along the view direction** (`eye + t·forward`) and finding the nearest thing it hits within 3 m.
+- **Why the mirror test is done in the mirror's local frame:** a turned panel is not an axis-aligned box in world space, so the slab test would not work directly. We express the ray origin and direction in the mirror's own axes with dot products (`local x = (cos θ, 0, −sin θ)`, `local z = (sin θ, 0, cos θ)`); there the mirror is a plain box `[−0.6, 0.6] × [−0.8, 0.8] × [−0.15, 0.15]` and the slab test applies. The entry distance `t` is the same in both frames because a rotation keeps lengths.
+- **Slab method in 3D:** for each axis find the t where the ray enters and leaves the pair of planes; the ray is inside the box between the latest entry and the earliest exit; if latest entry > earliest exit it misses.
+- **Occlusion:** a mirror behind the pillar must not be targetable, so the nearest blocking box (3D ray test) must be farther than the mirror.
+- **Rotation:** Q/E change `yawDeg` by 5°; the same `yawDeg` is used by `traceLaser` and by `drawMirror`, so the beam always matches the picture. Yaw is wrapped into (−180°, 180°].
+- **Event-driven + polled input:** the key press callback gives the first step (a very quick tap cannot be missed); polling `glfwGetKey` each frame with `HoldRepeat` gives smooth repeat at 12 steps/s, independent of frame rate and of the operating system's key-repeat setting.
+- **Why exact angles are needed:** reflecting doubles any angle error, so one 5° step off turns the beam 10° and it misses the next mirror or the sensor 6–7 m away.

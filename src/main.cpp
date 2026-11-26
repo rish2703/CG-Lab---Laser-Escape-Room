@@ -1,13 +1,14 @@
-// main.cpp - Step 8: laser beam rendering.
-// Level 1 room, flashlight, props and now the live laser: every frame the beam
-// is traced with traceLaser() and drawn as glowing billboards.
+// main.cpp - Step 9: aim at a mirror and turn it.
+// Level 1 room, flashlight, props and the live laser. Aim the crosshair at a
+// mirror (it gets a yellow frame and the crosshair turns green) and turn it
+// with Q / E: the beam follows immediately.
 //
-// Keys:  WASD move, mouse look, F flashlight, R reset mirrors,
+// Keys:  WASD move, mouse look, Q / E turn the targeted mirror by 5 degrees
+//        (Q counter-clockwise, E clockwise, seen from above; hold to repeat),
+//        F flashlight, R reset mirrors,
 //        F3 debug text, F4 debug drawing (normals, hit points, collision boxes),
 //        Esc free the mouse / quit (click captures the mouse again).
-// TEMPORARY test keys (Step 9 replaces them with aiming + Q/E):
-//        Z / X turn mirror 0 by -5 / +5 degrees, C / V turn mirror 1,
-//        L fades the room light on/off.
+// TEMPORARY test key (Step 11 replaces it): L fades the room light on/off.
 
 #include "gfx/gl.h"
 #include "gfx/view.h"
@@ -18,6 +19,7 @@
 #include "gfx/debug_draw.h"
 #include "ui/hud.h"
 #include "game/camera.h"
+#include "game/interaction.h"
 #include "core/levels.h"
 #include "core/laser.h"
 #include "core/collision.h"
@@ -42,7 +44,12 @@ struct AppState {
 
     const Level*        level = nullptr;
     std::vector<Mirror> mirrors;     // working copy of the level's mirrors (their yaw changes in play)
+
+    int        targetMirror = -1;    // mirror under the crosshair this frame, or -1
+    HoldRepeat holdQ, holdE;         // hold-to-repeat state for the rotate keys
 };
+
+const float MIRROR_STEP_DEG = 5.0f;  // one tap of Q / E
 
 static void captureMouse(GLFWwindow* window, AppState& app) {
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);   // hide and lock the cursor
@@ -87,15 +94,11 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
         std::printf("mirrors reset\n");
     }
 
-    // TEMPORARY: rotate mirrors from the keyboard (hold to repeat).
-    if (action == GLFW_PRESS || action == GLFW_REPEAT) {
-        switch (key) {
-            case GLFW_KEY_Z: turnMirror(app, 0, -5.0f); break;
-            case GLFW_KEY_X: turnMirror(app, 0,  5.0f); break;
-            case GLFW_KEY_C: turnMirror(app, 1, -5.0f); break;
-            case GLFW_KEY_V: turnMirror(app, 1,  5.0f); break;
-            default: break;
-        }
+    // Q / E: one step on the key press itself (so even a very quick tap counts);
+    // the main loop adds repeated steps while the key is held (see HoldRepeat).
+    if (pressed && app.mouseCaptured && app.targetMirror >= 0) {
+        if (key == GLFW_KEY_Q) { turnMirror(app, app.targetMirror,  MIRROR_STEP_DEG); app.holdQ.press(); }
+        if (key == GLFW_KEY_E) { turnMirror(app, app.targetMirror, -MIRROR_STEP_DEG); app.holdE.press(); }
     }
 }
 
@@ -212,6 +215,19 @@ int main() {
         if (app.roomLightWant) app.roomLightFade = clampf(app.roomLightFade + fadeStep, 0.0f, 1.0f);
         else                   app.roomLightFade = clampf(app.roomLightFade - fadeStep, 0.0f, 1.0f);
 
+        // ---- Aiming: which mirror is under the crosshair? (nearest one within 3 m that is not
+        //      hidden behind the pillar, alcove walls or the closed door)
+        app.targetMirror = -1;
+        if (app.mouseCaptured) {
+            app.targetMirror = findTargetedMirror(app.camera.pos, app.camera.forward(), app.mirrors,
+                                                  laserBlockers(level, doorOpenAmount < 0.5f), 3.0f);
+            // Holding Q / E repeats the rotation (the first step already happened in the key callback).
+            int repeatsQ = app.holdQ.update(glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS, dt);
+            int repeatsE = app.holdE.update(glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS, dt);
+            for (int i = 0; i < repeatsQ; ++i) turnMirror(app, app.targetMirror,  MIRROR_STEP_DEG);
+            for (int i = 0; i < repeatsE; ++i) turnMirror(app, app.targetMirror, -MIRROR_STEP_DEG);
+        }
+
         // ---- The laser: traced EVERY frame from the current mirror angles, so what you see
         //      is always what the maths says. The closed door blocks the beam too.
         Sensor sensor = level.sensor;                     // traceLaser resets and sets sensor.hit
@@ -265,7 +281,8 @@ int main() {
         drawRoomShell(level.room);
         drawObstacles(level);
         drawDoor(level.door, doorOpenAmount);
-        for (const Mirror& m : app.mirrors) drawMirror(m, false);
+        for (int i = 0; i < (int)app.mirrors.size(); ++i)
+            drawMirror(app.mirrors[i], i == app.targetMirror);      // targeted mirror gets a highlight frame
         drawEmitter(level.emitter, time);
         drawSensor(level.sensor, sensor.hit, time);
         drawLabProps(level, solved, time);
@@ -277,11 +294,21 @@ int main() {
         if (app.showDebugDraw)
             drawDebug(level, app.mirrors, segments, hits, doorOpenAmount);
 
+        // 2D overlay: crosshair (green over a mirror) and a hint while a mirror is targeted.
+        hudBegin(w, h);
+        if (app.mouseCaptured) {
+            hudCrosshair(w, h, app.targetMirror >= 0);
+            if (app.targetMirror >= 0) {
+                char hint[80];
+                std::snprintf(hint, sizeof(hint), "Q / E: turn mirror  (%.0f deg)", app.mirrors[app.targetMirror].yawDeg);
+                hudTextCentered(w * 0.5f, h * 0.5f + 28.0f, hint, 2.0f, 0.8f, 1.0f, 0.8f);
+            }
+        }
+
         if (app.showDebugText) {
             char line[200];
             float y = 8.0f;
             const float step = 18.0f;
-            hudBegin(w, h);
             std::snprintf(line, sizeof(line), "FPS %.0f", fps);
             hudText(8, y, line, 2.0f, 1.0f, 1.0f, 0.4f); y += step;
             std::snprintf(line, sizeof(line), "GPU %s", glRenderer ? glRenderer : "?");
@@ -303,9 +330,10 @@ int main() {
                               (int)i, hits[i].incidenceDeg, hits[i].reflectionDeg);
                 hudText(8, y, line, 2.0f, 0.7f, 0.9f, 1.0f); y += step;
             }
-            hudText(8, y, "temp keys: Z/X mirror 0, C/V mirror 1, R reset, F4 debug draw", 2.0f, 0.6f, 0.6f, 0.6f);
-            hudEnd();
+            std::snprintf(line, sizeof(line), "targeted mirror: %d   (Q/E turn, R reset, F4 debug draw)", app.targetMirror);
+            hudText(8, y, line, 2.0f, 0.6f, 0.6f, 0.6f);
         }
+        hudEnd();
 
         glfwSwapBuffers(window);
         glfwPollEvents();

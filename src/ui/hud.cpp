@@ -38,6 +38,31 @@ static void drawStbText(const char* text) {
     glDisableClientState(GL_VERTEX_ARRAY);
 }
 
+void hudCrosshair(int width, int height, bool targeted) {
+    const float cx = width * 0.5f, cy = height * 0.5f;
+    const float gap = 4.0f, len = 10.0f;               // four short arms with a gap in the middle
+    glLineWidth(2.0f);
+    // Dark copy first (1 px offset) so the crosshair is visible on bright and dark surfaces alike.
+    for (int pass = 0; pass < 2; ++pass) {
+        float o = (pass == 0) ? 1.0f : 0.0f;
+        if (pass == 0)       glColor3f(0.0f, 0.0f, 0.0f);
+        else if (targeted)   glColor3f(0.3f, 1.0f, 0.4f);
+        else                 glColor3f(1.0f, 1.0f, 1.0f);
+        glBegin(GL_LINES);
+        glVertex2f(cx - gap - len + o, cy + o); glVertex2f(cx - gap + o, cy + o);   // left
+        glVertex2f(cx + gap + o,       cy + o); glVertex2f(cx + gap + len + o, cy + o);   // right
+        glVertex2f(cx + o, cy - gap - len + o); glVertex2f(cx + o, cy - gap + o);   // up
+        glVertex2f(cx + o, cy + gap + o);       glVertex2f(cx + o, cy + gap + len + o);   // down
+        glEnd();
+    }
+    glLineWidth(1.0f);
+}
+
+void hudTextCentered(float x, float y, const char* text, float scale, float r, float g, float b) {
+    float w = (float)stb_easy_font_width((char*)text) * scale;    // width of the line in pixels
+    hudText(x - w * 0.5f, y, text, scale, r, g, b);
+}
+
 void hudText(float x, float y, const char* text, float scale, float r, float g, float b) {
     glPushMatrix();
     glTranslatef(x, y, 0.0f);
