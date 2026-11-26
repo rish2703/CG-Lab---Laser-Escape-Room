@@ -99,7 +99,7 @@ void drawLaser(const Emitter& emitter,
     }
 
     // Glow at the emitter lens (the lens sits 0.1 m in front of the emitter position).
-    Vec3 lens = emitter.pos + emitter.dir * 0.11f;
+    Vec3 lens = emitter.pos + emitter.dir * std::fmax(0.11f, emitter.muzzle - 0.03f);   // just before the muzzle
     glowSpot(lens, 0.16f, eye, 1.0f, 0.3f, 0.25f, 0.8f * pulse);
 
     // Glow where the beam touches a mirror (warm) or a beam splitter (bigger, cool white).

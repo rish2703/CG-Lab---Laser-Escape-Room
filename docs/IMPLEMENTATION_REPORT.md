@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 and L2-1 in sections 16 and 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 and L2-2 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -287,7 +287,7 @@ Four test programs run with `ctest`; all pass in Release. They use an always-on 
 | `test_collision` | Push-out from a box face, a corner and from inside a box; room limits; sliding along a wall in 100 small diagonal steps; Level 1: pillar, closed door, open door (player can enter the alcove), and a mirror stand are solid |
 | `test_interaction` | 3D ray-box; `rayMirror` for an unturned mirror and for four yaw angles (ray along the normal hits at 1.85 m); misses above and beside a mirror; `findTargetedMirror`: nearest wins, 3 m range, blocked by a wall but not by a low crate; `HoldRepeat` gives 8 to 9 steps in one second at both 60 and 30 fps, none before the initial delay, none after release |
 | `test_effects` (added in Step 12) | hash range and repeatability; flicker: valid brightness, real dips, steady outside the 1.4 s window, blends back to 1; sparks: stay within 1 m, valid alpha and size, born at the hit point, fly away on the normal's side, repeatable, no NaN for a vertical normal |
-| `test_game` (added in Step 11) | the game state machine, see section 16.1 |
+| `test_game` (added in Step 11) | the game state machine, see section 16.1; since L2-2 also sliding, the turret and Level 2 solved through the game, see section 17.2 |
 | `test_camera` | yaw 0 looks north, yaw 90° looks east, right vector, positive pitch looks up, pitch clamp at ±85°, yaw wraps into (-π, π], W moves north, D moves east at 3 m/s, diagonal speed equals straight speed |
 
 **Clean-clone check (Step 10):** a fresh `git clone` into a new folder configured, built in Release, passed all four test programs and started the game on the Intel GPU.
@@ -612,3 +612,29 @@ So every case is solvable with a real margin (several yaws and rail positions wo
 - A first version of the audit demanded that each node can only be lit by its own mirror; it failed in every case and was replaced because it confused cross-lighting with the real shortcut (skipping a mirror).
 
 **Rendering changes** (`gfx/laser_render.cpp`): the drawn beam handles any number of sensors, runs on to the face of every lit sensor, draws green sparks at each, dims weaker branches, and shows a larger cool-white glow where the beam meets a splitter. A framebuffer capture of a solved Level 1 confirmed the picture is unchanged for Level 1.
+
+### 17.2 Step L2-2: sliding mirrors and the turret
+
+**How to try it.** Level 2 is not in the play order yet (the case flow is step L2-3), so a development switch loads it directly: `laser_escape.exe --level2`. Temporary keys there: 1 / 2 / 3 choose the case.
+
+**Sliding mirrors.** M1 and M2 stand on a carriage that slides along a straight rail (20 steps, so 21 positions): `P = railA + (railB - railA) x step / 20`. **Z / C** move the mirror under the crosshair one step towards the start or the end of its rail (hold to repeat, about 8 steps per second); **Q / E** still turn it. A step is refused ( `Game::slideMirror` returns false) when
+- the mirror has no rail (the splitter and every Level 1 mirror),
+- the end of the rail is reached,
+- the game is not running or is paused, or
+- the 0.8 x 0.8 m stand at the new position would overlap an obstacle, the closed door, furniture, another mirror or the splitter, or the player.
+
+The overlap tests are two small pure functions in `core/collision.cpp`: circle against box (the player is a circle of radius 0.3, plus a 5 cm margin) and box against box (two boxes overlap when they overlap on both axes; boxes that merely touch, up to float rounding, count as not overlapping). The rail is drawn as a dark floor bar with red end stops and a tick mark at every step, and each mirror stands on a carriage aligned with the rail (it does not turn with the mirror).
+
+**Turret.** The Level 2 emitter is a freestanding turret on a pedestal. It has a current aim angle and a target aim angle (beam direction `(cos a, 0, sin a)`); every frame the current angle moves towards the target at **40 degrees per second**, the short way round (`wrapYawDeg` of the difference), and never past it. The laser is traced from the current aim, so the beam swings with the turret. Selecting a case sets the target to that case's aim and puts the mirrors back to the case's start poses; **R** restores the current case. The turret is drawn as an object hierarchy: translate to the turret, draw the fixed pedestal, then translate up to beam height and rotate the head by `-a` (because `glRotatef(theta, 0,1,0)` maps +X to `(cos theta, 0, -sin theta)`); the head is modelled pointing along +X, with a barrel and a glowing lens just before the beam's start (0.5 m in front of the turret centre).
+
+**Beam splitter drawing.** A splitter has a teal frame and a stand; its pane is **translucent** and is drawn after all opaque objects with normal alpha blending `GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA` and depth writes switched off, so the beams behind it stay visible and objects drawn later are not hidden by it. A splitter cannot be turned (`turnMirror` refuses it); targeting it shows "Beam splitter (fixed)" and the physics readout works on it too.
+
+**Sensors on any wall.** Node A is on the north wall and Node B on the west wall, so `drawSensor` now picks the nearest wall from the sensor's position (the larger of |x| and |z|) and turns its local frame about the vertical axis so that it faces into the room.
+
+**Tests added.** `test_collision`: circle and box overlap tests (touching, overlapping, corner cases). `test_interaction`: the slide key repeats about 8 times per second against 12 for turning. `test_game` (Level 2 as a test level): the splitter is fixed; sliding moves M1 by 0.14 m per step and stays on its rail; the splitter and an invalid index have no rail; the ends of the rail stop the movement (15 steps from step 5 to 20); a slide is refused when the player stands where the stand would go and works again after the player leaves; a stand cannot slide into the splitter's stand (checked with a custom rail); no sliding or turning while paused; the turret reaches +10 degrees in 5 frames at 2 degrees per frame without overshooting, the beam's first segment points at +10 degrees, going from +10 to -10 passes through 0 and takes 0.5 s, a snap jumps at once, pausing freezes the turret; R restores the current case; a Level 2 case is solved through the real game (both nodes lit, solved event fired) and lighting only Node A does not solve it; Level 1 has no turret or rails.
+
+**Two test-writing lessons worth noting.** My first "far from the rails" test position was Level 1's spawn point, which happens to be right next to M1's rail in Level 2, so the game correctly refused to slide a stand onto the player; and two stands that exactly touch were counted as overlapping because of a 1e-8 rounding error, which led to the tolerance in `boxesOverlap2D`.
+
+**Verification.** Images saved from the game's own framebuffer (temporary hook, removed before the commit): Level 2 overview, case 1 solved (turret beam, translucent splitter, two beams, both nodes lit), the turret aimed at -10 degrees, and a rail mirror under the crosshair with its hint "Q / E: turn (-90 deg)  Z / C: slide (5 / 20)".
+
+**Not done yet (next step L2-3):** the terminal and the reflection question, the case intro / align / clear flow with the 0.5 s hold, the transition from Level 1 into Level 2, and the Level 2 HUD and sounds for sliding.

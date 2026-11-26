@@ -36,6 +36,12 @@ bool rayMirror(Vec3 eye, Vec3 dir, const Mirror& m, float& tHit);
 // player slides along walls instead of sticking to them.
 bool resolveCircleBox(Vec2& c, float r, Vec2 bmin, Vec2 bmax);
 
+// True if a circle (centre c, radius r) overlaps an axis-aligned 2D box (touching does not count).
+bool circleOverlapsBox(Vec2 c, float r, Vec2 bmin, Vec2 bmax);
+
+// True if two axis-aligned 2D boxes overlap (touching edges do not count).
+bool boxesOverlap2D(Vec2 amin, Vec2 amax, Vec2 bmin, Vec2 bmax);
+
 // Moves the player circle out of every blocking box, then keeps it inside the room.
 // A few passes, because pushing out of one box can push into another (corners).
 void resolvePlayer(Vec2& c, float r, const std::vector<Box>& blockers, const Box& roomBounds);

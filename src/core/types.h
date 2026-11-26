@@ -44,7 +44,8 @@ struct Box {
 // Lab furniture. It blocks the PLAYER (collision) but is placed away from the
 // beam path, so it never needs to block the laser. gfx/props.cpp draws each kind
 // inside its box.
-enum class PropKind { Desk, Crate, ControlPanel };
+// TurretBase = the pedestal of the Level 2 turret (solid for the player; the turret code draws it).
+enum class PropKind { Desk, Crate, ControlPanel, TurretBase };
 struct Prop {
     PropKind kind;
     Box      box;

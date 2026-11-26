@@ -97,6 +97,7 @@ void drawHelpOverlay(int w, int h) {
         "W A S D            move",
         "Mouse              look around",
         "Q / E              turn the mirror under the crosshair by 5 degrees (hold to repeat)",
+        "Z / C              slide a mirror along its rail (Level 2, hold to repeat)",
         "F                  flashlight on / off",
         "R                  restart the level",
         "P                  pause",

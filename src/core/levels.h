@@ -27,7 +27,9 @@ struct Level {
 
     Room    room;
     Emitter emitter;
-    std::vector<Sensor> sensors;          // Level 1: one sensor. Level 2: Node A and Node B.
+    bool    turret = false;               // true = a freestanding turret that swings between aims (Level 2),
+                                          // false = a fixed emitter on the wall (Level 1)
+    std::vector<Sensor> sensors;         // Level 1: one sensor. Level 2: Node A and Node B.
 
     // Terminal for the reflection question (Level 2): walk within terminalRadius and press T.
     bool  hasTerminal = false;

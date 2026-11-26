@@ -103,10 +103,31 @@ void drawDoor(const Door& door, float openAmount) {
 }
 
 // ------------------------------------------------------------------ mirror
+// Rotation (about Y, in degrees) that turns the local +X axis along the rail from railA to railB.
+// glRotatef(theta, 0,1,0) maps +X to (cos theta, 0, -sin theta), so theta = atan2(-dz, dx).
+static float railAngleDeg(const Mirror& m) {
+    Vec3 d = m.railB - m.railA;
+    return degrees(std::atan2(-d.z, d.x));
+}
+
 void drawMirror(const Mirror& m, bool targeted) {
     const float w = m.width, h = m.height;
     const float y0 = 0.4f;                                  // glass starts 0.4 m above the floor
     const float bar = 0.05f;                                // frame bar width
+    const bool splitter = (m.kind == MirrorKind::Splitter);
+
+    // A mirror on a rail stands on a small carriage that slides along the rail (it does NOT turn with
+    // the mirror: it is aligned with the rail).
+    if (m.hasRail()) {
+        glPushMatrix();
+        glTranslatef(m.pos.x, 0.0f, m.pos.z);
+        glRotatef(railAngleDeg(m), 0.0f, 1.0f, 0.0f);
+        glColor3f(0.30f, 0.32f, 0.36f);
+        drawBox({ -0.35f, 0.0f, -0.30f }, { 0.35f, 0.06f, 0.30f });
+        glColor3f(0.85f, 0.65f, 0.15f);                     // a yellow stripe on the carriage
+        drawBox({ -0.36f, 0.02f, -0.05f }, { 0.36f, 0.045f, 0.05f });
+        glPopMatrix();
+    }
 
     glPushMatrix();
     glTranslatef(m.pos.x, 0.0f, m.pos.z);                   // 1) move to the stand position
@@ -118,22 +139,73 @@ void drawMirror(const Mirror& m, bool targeted) {
     drawCylinder(0.3f, 0.04f, 24);
     drawCylinder(0.05f, y0, 12);
 
-    // Frame: 4 bars around the glass. Highlighted when targeted.
-    if (targeted) glColor3f(1.0f, 0.85f, 0.2f);
-    else          glColor3f(0.25f, 0.27f, 0.30f);
+    // Frame: 4 bars around the glass. Highlighted when targeted; a splitter has a teal frame.
+    if (targeted)      glColor3f(1.0f, 0.85f, 0.2f);
+    else if (splitter) glColor3f(0.16f, 0.42f, 0.48f);
+    else               glColor3f(0.25f, 0.27f, 0.30f);
     boxAt(0, y0 + bar * 0.5f,     0.0f, w, bar, 0.07f);                       // bottom
     boxAt(0, y0 + h - bar * 0.5f, 0.0f, w, bar, 0.07f);                       // top
     boxAt(-w * 0.5f + bar * 0.5f, y0 + h * 0.5f, 0.0f, bar, h, 0.07f);        // left
     boxAt( w * 0.5f - bar * 0.5f, y0 + h * 0.5f, 0.0f, bar, h, 0.07f);        // right
 
-    // Back plate (dark metal): this is the side that does NOT reflect.
-    glColor3f(0.14f, 0.15f, 0.17f);
-    drawBox({ -w * 0.5f + bar, y0 + bar, -0.035f }, { w * 0.5f - bar, y0 + h - bar, -0.01f });
+    if (!splitter) {
+        // Back plate (dark metal): this is the side that does NOT reflect.
+        glColor3f(0.14f, 0.15f, 0.17f);
+        drawBox({ -w * 0.5f + bar, y0 + bar, -0.035f }, { w * 0.5f - bar, y0 + h - bar, -0.01f });
 
-    // Glass: its front face (+Z) is slightly recessed behind the frame front.
-    glColor3f(0.65f, 0.85f, 0.95f);
-    drawBox({ -w * 0.5f + bar, y0 + bar, -0.01f }, { w * 0.5f - bar, y0 + h - bar, 0.015f });
+        // Glass: its front face (+Z) is slightly recessed behind the frame front.
+        glColor3f(0.65f, 0.85f, 0.95f);
+        drawBox({ -w * 0.5f + bar, y0 + bar, -0.01f }, { w * 0.5f - bar, y0 + h - bar, 0.015f });
+    }
+    // (a splitter's translucent glass is drawn later by drawSplitterGlass, after all opaque things)
     glPopMatrix();
+}
+
+void drawSplitterGlass(const Mirror& m) {
+    const float w = m.width, h = m.height, y0 = 0.4f, bar = 0.05f;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);       // normal transparency: new colour x alpha + old x (1 - alpha)
+    glDepthMask(GL_FALSE);                                   // see through it, and do not hide what is drawn after it
+
+    glPushMatrix();
+    glTranslatef(m.pos.x, 0.0f, m.pos.z);
+    glRotatef(m.yawDeg, 0.0f, 1.0f, 0.0f);
+    glColor4f(0.55f, 0.85f, 1.0f, 0.22f);                    // a faint blue pane
+    glBegin(GL_QUADS);
+    glVertex3f(-w * 0.5f + bar, y0 + bar, 0.0f);
+    glVertex3f( w * 0.5f - bar, y0 + bar, 0.0f);
+    glVertex3f( w * 0.5f - bar, y0 + h - bar, 0.0f);
+    glVertex3f(-w * 0.5f + bar, y0 + h - bar, 0.0f);
+    glEnd();
+    glPopMatrix();
+    glPopAttrib();
+}
+
+void drawRails(const std::vector<Mirror>& mirrors) {
+    for (const Mirror& m : mirrors) {
+        if (!m.hasRail()) continue;
+        Vec3 d = m.railB - m.railA;
+        float len = length(d);
+        Vec3 mid = (m.railA + m.railB) * 0.5f;
+
+        glPushMatrix();
+        glTranslatef(mid.x, 0.0f, mid.z);
+        glRotatef(railAngleDeg(m), 0.0f, 1.0f, 0.0f);        // local +X now runs along the rail
+
+        glColor3f(0.12f, 0.13f, 0.15f);                      // the dark bar on the floor
+        drawBox({ -len * 0.5f - 0.1f, 0.0f, -0.07f }, { len * 0.5f + 0.1f, 0.025f, 0.07f });
+        glColor3f(0.55f, 0.18f, 0.12f);                      // end stops
+        drawBox({ -len * 0.5f - 0.14f, 0.0f, -0.12f }, { -len * 0.5f - 0.08f, 0.12f, 0.12f });
+        drawBox({  len * 0.5f + 0.08f, 0.0f, -0.12f }, {  len * 0.5f + 0.14f, 0.12f, 0.12f });
+        glColor3f(0.40f, 0.43f, 0.48f);                      // a tick mark at every slide step
+        for (int i = 0; i <= m.slideSteps; ++i) {
+            float x = -len * 0.5f + len * i / m.slideSteps;
+            drawBox({ x - 0.008f, 0.025f, -0.05f }, { x + 0.008f, 0.03f, 0.05f });
+        }
+        glPopMatrix();
+    }
 }
 
 // ------------------------------------------------------------------ emitter and sensor
@@ -157,14 +229,24 @@ void drawEmitter(const Emitter& e, float time) {
 }
 
 void drawSensor(const Sensor& s, bool lit, float time) {
-    // The sensor sits on the east wall and faces west (-X). Its centre is at s.pos.
-    // Back plate, a little bigger than the active area.
+    // The sensor sits on a wall and faces into the room. Which wall? The nearest one: the larger of |x| and |z|.
+    // We draw it in a local frame where it sits on an EAST wall and faces -X, and turn that frame about the
+    // vertical axis: glRotatef(theta) maps local -X to (-cos theta, 0, sin theta).
+    float theta;
+    if (std::fabs(s.pos.x) >= std::fabs(s.pos.z)) theta = (s.pos.x > 0.0f) ? 0.0f : 180.0f;   // east wall / west wall
+    else                                          theta = (s.pos.z < 0.0f) ? 90.0f : -90.0f;  // north wall / south wall
+
+    glPushMatrix();
+    glTranslatef(s.pos.x, s.pos.y, s.pos.z);
+    glRotatef(theta, 0.0f, 1.0f, 0.0f);
+
+    // Back plate, a little bigger than the active area (local +X points into the wall).
     glColor3f(0.17f, 0.18f, 0.21f);
-    boxAt(s.pos.x + 0.05f, s.pos.y, s.pos.z, 0.1f, s.radius * 2.0f + 0.2f, s.radius * 2.0f + 0.2f);
+    boxAt(0.05f, 0.0f, 0.0f, 0.1f, s.radius * 2.0f + 0.2f, s.radius * 2.0f + 0.2f);
 
     // Rings and centre: discs face +Y, rotate +Y -> -X.
     glPushMatrix();
-    glTranslatef(s.pos.x - 0.001f, s.pos.y, s.pos.z);
+    glTranslatef(-0.001f, 0.0f, 0.0f);
     glRotatef(90.0f, 0, 0, 1);
 
     glColor3f(0.06f, 0.07f, 0.08f);                          // dark centre (lit normally)
@@ -180,6 +262,53 @@ void drawSensor(const Sensor& s, bool lit, float time) {
     glTranslatef(0.0f, 0.002f, 0.0f);                        // lift the ring slightly off the centre disc
     drawRing(s.radius * 0.72f, s.radius, 32);
     endEmissive();
+    glPopMatrix();
+    glPopMatrix();
+}
+
+// Freestanding laser turret (Level 2): a fixed pedestal and a head that turns about the vertical axis.
+// Object hierarchy: translate to the turret, draw the base, then translate up and rotate the head.
+// Beam direction a = (cos a, 0, sin a) and glRotatef(theta, 0,1,0) maps +X to (cos theta, 0, -sin theta),
+// so the head is rotated by -a.
+void drawTurret(const Emitter& e, float aimYawDeg, float time) {
+    glPushMatrix();
+    glTranslatef(e.pos.x, 0.0f, e.pos.z);
+
+    // Fixed base: floor plate, column, top plate.
+    glColor3f(0.22f, 0.23f, 0.27f);
+    drawCylinder(0.34f, 0.06f, 24);
+    drawCylinder(0.20f, 1.0f, 20);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.0f, 0.0f);
+    drawCylinder(0.28f, 0.06f, 24);
+    glPopMatrix();
+    glColor3f(0.85f, 0.65f, 0.15f);                          // hazard stripe around the column
+    glPushMatrix();
+    glTranslatef(0.0f, 0.55f, 0.0f);
+    drawCylinder(0.205f, 0.08f, 20, false);
+    glPopMatrix();
+
+    // Head: moves up to the beam height, then turns with the aim.
+    glPushMatrix();
+    glTranslatef(0.0f, e.pos.y, 0.0f);
+    glRotatef(-aimYawDeg, 0.0f, 1.0f, 0.0f);
+    // From here the head is modelled pointing along +X.
+    glColor3f(0.55f, 0.12f, 0.10f);
+    drawBox({ -0.25f, -0.13f, -0.13f }, { 0.35f, 0.13f, 0.13f });           // body
+    glColor3f(0.15f, 0.15f, 0.17f);
+    drawBox({ -0.15f, 0.13f, -0.09f }, { 0.20f, 0.19f, 0.09f });            // cooling block on top
+    pipeAlongX(0.30f, 0.0f, 0.0f, 0.15f, 0.075f);                           // barrel (from x = 0.30 to 0.45)
+    float glow = 0.75f + 0.25f * std::sin(time * 6.0f);
+    beginEmissive();
+    glColor3f(glow, 0.1f * glow, 0.1f * glow);                              // lens on the front of the barrel
+    glPushMatrix();
+    glTranslatef(0.452f, 0.0f, 0.0f);
+    glRotatef(-90.0f, 0, 0, 1);                                             // +Y -> +X
+    drawDisc(0.06f, 20);
+    glPopMatrix();
+    endEmissive();
+    glPopMatrix();
+
     glPopMatrix();
 }
 
@@ -346,6 +475,7 @@ void drawLabProps(const Level& level, bool solved, float time) {
             case PropKind::Desk:         drawDesk(p.box, time);               break;
             case PropKind::Crate:        drawCrate(p.box);                    break;
             case PropKind::ControlPanel: drawControlPanel(p.box, solved, time); break;
+            case PropKind::TurretBase:   break;          // drawn together with the turret (drawTurret)
         }
     }
     drawPipes(level.room);

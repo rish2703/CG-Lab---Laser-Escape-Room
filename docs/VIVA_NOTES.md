@@ -147,3 +147,12 @@ Short explanations per module, added after each step.
 - **Searching a puzzle exhaustively:** each mirror has 72 angles x 21 rail positions = 1,512 poses. The two branches are independent, so we search each mirror alone (about 3,000 traces) and combine only the successful poses, instead of 1,512^2 = 2.3 million combinations.
 - **"An unused mirror can never help the beam":** a mirror that no ray hits has no effect, and a mirror that is hit only changes the beam. So if no single mirror can light both nodes, no pose of the other mirror can create a shortcut either.
 - **Rails:** the position is a linear interpolation `P = A + (B - A) x step / steps` along the rail; the step is clamped to 0 .. 20.
+
+## Level 2, step L2-2 - Sliding mirrors and the turret (src/game/game.cpp, src/gfx/props.cpp)
+
+- **Linear interpolation:** a mirror on a rail is at `P = A + (B - A) x t`, with `t = step / 20`. One slide step is 1/20 of the rail.
+- **Turret easing:** each frame `aim += clamp(diff, -step, +step)` with `step = 40 deg/s x dt` and `diff = wrapYawDeg(target - aim)`. Using the wrapped difference makes it turn the short way and the clamp stops it exactly at the target without overshoot. Because it uses `dt`, the speed is the same at any frame rate.
+- **Object hierarchy:** turret = fixed base, then a head transformed by `translate(up)`, `rotate(-aim)`. Rotating the head does not move the base. The sign: `glRotatef(theta, 0,1,0)` maps +X to `(cos theta, 0, -sin theta)`, our beam direction is `(cos a, 0, sin a)`, so `theta = -a`.
+- **Collision check for sliding:** circle against box (closest point of the box to the circle centre) for the player, box against box (overlap on both axes) for stands; a move that would overlap is simply refused.
+- **Transparency:** the splitter's pane is drawn last with `alpha = 0.22` and `glDepthMask(GL_FALSE)`: it blends with what is behind it, and since it does not write depth it cannot wrongly hide the beam or anything drawn after it. Translucent objects must be drawn after the opaque ones.
+- **Same sensor code on four walls:** the sensor is modelled once, on an east wall, and rotated by 0, 90, 180 or -90 degrees about the vertical axis to sit on the other walls.

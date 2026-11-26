@@ -17,10 +17,11 @@ int findTargetedMirror(Vec3 eye, Vec3 dir,
 // 1/12 s while the key stays down. Frame-rate independent.
 struct HoldRepeat {
     static constexpr float INITIAL_DELAY = 0.25f;           // seconds before repeating starts
-    static constexpr float INTERVAL      = 1.0f / 12.0f;    // about 12 steps per second
+    static constexpr float INTERVAL      = 1.0f / 12.0f;    // about 12 steps per second (the default)
 
     bool  held  = false;
     float timer = 0.0f;                                     // negative during the initial delay
+    float interval = INTERVAL;                              // seconds per repeat (sliding uses 1/8)
 
     void press() { held = true; timer = -INITIAL_DELAY; }
 
@@ -30,7 +31,7 @@ struct HoldRepeat {
         if (!held) return 0;                                // not started by a press event
         timer += dt;
         int steps = 0;
-        while (timer >= INTERVAL) { timer -= INTERVAL; ++steps; }
+        while (timer >= interval) { timer -= interval; ++steps; }
         return steps;
     }
 };

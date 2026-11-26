@@ -45,3 +45,5 @@ Raw material for the project report and presentations.
 - Testing chapter: the shortcut audit result (73 of 5184 combinations solve Level 1, 72 skip a mirror) is a good example of testing level design, not only code. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.5.
 - Level 2 solver results table (cases 1 to 3: 9 / 8 / 11 and 9 / 18 / 5 single-branch solutions, 81 / 144 / 55 combined) and the shortcut audit are written up in `docs/IMPLEMENTATION_REPORT.md` section 17.1. Good for the testing chapter: level design verified by exhaustive search.
 - Tests: new `test_level2` (splitter unit tests A1 to A9, solver, audit); `ctest` runs 7 test programs, all pass.
+- [ ] L2-2 screenshots (start the game with `--level2`): the turret with its beam, the translucent beam splitter with two beams, a rail mirror with its carriage, rail and tick marks, the HUD hint "Q / E: turn  Z / C: slide", and case 1 solved with both nodes green. Details in `docs/IMPLEMENTATION_REPORT.md` section 17.2.
+- Tests: `ctest` runs 7 test programs, all pass (new checks in `test_collision`, `test_interaction`, `test_game`).

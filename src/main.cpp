@@ -4,9 +4,12 @@
 //
 // Keys:  WASD move, mouse look, Q / E turn the targeted mirror by 5 degrees
 //        (Q counter-clockwise, E clockwise, seen from above; hold to repeat),
+//        Z / C slide the targeted mirror along its rail (Level 2, hold to repeat),
 //        F flashlight, R reset the level, P pause,
 //        F3 debug text, F4 debug drawing (normals, hit points, collision boxes),
 //        Enter / click start, Esc free the mouse / quit (click captures it again).
+// Development switch:  laser_escape.exe --level2  loads Level 2 directly (it is not in the play order yet;
+// the case flow is built in step L2-3). Temporary keys there: 1 / 2 / 3 choose the case.
 // The game logic (states, door, latching) lives in game/game.cpp and has unit tests;
 // this file connects the window, the input and the drawing to it.
 
@@ -26,6 +29,7 @@
 #include "core/collision.h"
 #include <GLFW/glfw3.h>
 #include <cstdio>
+#include <cstring>
 #include <cmath>
 #include <vector>
 
@@ -44,6 +48,8 @@ struct AppState {
 
     int        targetMirror = -1;    // mirror under the crosshair this frame, or -1
     HoldRepeat holdQ, holdE;         // hold-to-repeat state for the rotate keys
+    HoldRepeat holdZ, holdC;         // ... and for the slide keys (about 8 steps per second)
+    bool       testLevel = false;    // started with --level2 (development switch)
 };
 
 const float MIRROR_STEP_DEG = 5.0f;  // one tap of Q / E
@@ -64,6 +70,15 @@ static bool turnMirror(AppState& app, int index, float deltaDeg) {
     if (!app.game.turnMirror(index, deltaDeg)) return false;
     std::printf("mirror %d rotated to %.0f deg\n", index, app.game.mirrors()[index].yawDeg);
     audioPlay(Sfx::MirrorClick);                // a click on every 5 degree step
+    return true;
+}
+
+// Slides a rail mirror one step (if the game allows it) and prints the new position.
+static bool slideMirror(AppState& app, int index, int deltaSteps) {
+    if (!app.game.slideMirror(index, deltaSteps)) return false;
+    const Mirror& m = app.game.mirrors()[index];
+    std::printf("mirror %d slid to step %d / %d\n", index, m.slideStep, m.slideSteps);
+    audioPlay(Sfx::MirrorClick);
     return true;
 }
 
@@ -99,6 +114,17 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     if (key == GLFW_KEY_R && (app.game.interactive())) {
         app.game.resetLevel();
         std::printf("level reset\n");
+    }
+
+    // Z / C: slide the targeted mirror one step along its rail (the main loop adds the repeats).
+    if (app.mouseCaptured && app.targetMirror >= 0 && !app.showHelp) {
+        if (key == GLFW_KEY_Z && slideMirror(app, app.targetMirror, -1)) app.holdZ.press();
+        if (key == GLFW_KEY_C && slideMirror(app, app.targetMirror, +1)) app.holdC.press();
+    }
+    // TEMPORARY (development switch --level2): 1 / 2 / 3 choose the case; the turret swings to its aim.
+    if (app.testLevel && app.game.interactive() && (key == GLFW_KEY_1 || key == GLFW_KEY_2 || key == GLFW_KEY_3)) {
+        app.game.selectCase(key - GLFW_KEY_1);
+        std::printf("case %d selected: turret swings to %.0f deg\n", app.game.caseIndex() + 1, app.game.turretTargetDeg());
     }
 
     // Q / E: one step on the key press itself (so even a very quick tap counts);
@@ -146,6 +172,7 @@ static void errorCallback(int code, const char* description) {
 static const char* statusText(const Game& game) {
     switch (game.state()) {
         case GameState::Playing: {
+            if (!game.level().cases.empty()) return game.level().hint.c_str();   // Level 2: the case flow comes in L2-3
             size_t bounces = game.hits().size();                  // how many mirrors are reflecting the beam
             if (bounces == 0)
                 return game.level().hint.c_str();
@@ -179,7 +206,11 @@ static const char* stateName(GameState s) {
     return "?";
 }
 
-int main() {
+int main(int argc, char** argv) {
+    bool startLevel2 = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--level2") == 0) startLevel2 = true;
+
     glfwSetErrorCallback(errorCallback);
     if (!glfwInit()) {
         std::fprintf(stderr, "Could not initialise GLFW\n");
@@ -216,6 +247,15 @@ int main() {
     // GLFW applies it whenever the cursor is disabled (while playing).
     if (glfwRawMouseMotionSupported())
         glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+
+    app.holdZ.interval = app.holdC.interval = 1.0f / 8.0f;       // sliding repeats about 8 times per second
+
+    if (startLevel2) {                                           // development switch: skip the title, play Level 2
+        app.game.startTestLevel(level2());
+        app.testLevel = true;
+        captureMouse(window, app);
+        std::printf("development switch: Level 2 loaded (keys 1 / 2 / 3 choose the case)\n");
+    }
 
     glEnable(GL_DEPTH_TEST);
     lightingInit();
@@ -272,6 +312,10 @@ int main() {
             // Holding Q / E repeats the rotation (the first step already happened in the key callback).
             int repeatsQ = app.holdQ.update(glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS, dt);
             int repeatsE = app.holdE.update(glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS, dt);
+            int repeatsZ = app.holdZ.update(glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS, dt);
+            int repeatsC = app.holdC.update(glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS, dt);
+            for (int i = 0; i < repeatsZ; ++i) slideMirror(app, app.targetMirror, -1);
+            for (int i = 0; i < repeatsC; ++i) slideMirror(app, app.targetMirror, +1);
             for (int i = 0; i < repeatsQ; ++i) turnMirror(app, app.targetMirror,  MIRROR_STEP_DEG);
             for (int i = 0; i < repeatsE; ++i) turnMirror(app, app.targetMirror, -MIRROR_STEP_DEG);
         }
@@ -338,13 +382,17 @@ int main() {
         drawDoor(level.door, game.doorOpenAmount());
         for (int i = 0; i < (int)game.mirrors().size(); ++i)
             drawMirror(game.mirrors()[i], i == app.targetMirror);   // targeted mirror gets a highlight frame
-        drawEmitter(level.emitter, time);
-        for (const Sensor& sensor : level.sensors)
-            drawSensor(sensor, game.solved(), time);                // stays lit once solved (latched)
+        if (level.turret) drawTurret(game.emitter(), game.turretAimDeg(), time);   // Level 2: freestanding, swings
+        else              drawEmitter(level.emitter, time);                        // Level 1: fixed on the wall
+        for (size_t i = 0; i < level.sensors.size(); ++i)                          // lit while the beam touches it, and for good once solved
+            drawSensor(level.sensors[i], game.solved() || game.sensors()[i].hit, time);
         drawLabProps(level, game.solved(), time);
+        drawRails(game.mirrors());                                                 // rails of sliding mirrors
+        for (const Mirror& m : game.mirrors())                                     // translucent panes LAST (blending, no depth writes)
+            if (m.kind == MirrorKind::Splitter) drawSplitterGlass(m);
 
         // ---- 2) The beam (blended, must come after everything opaque)
-        drawLaser(level.emitter, game.beam(), game.hits(), game.sensors(), eye, time);
+        drawLaser(game.emitter(), game.beam(), game.hits(), game.sensors(), eye, time);
 
         // ---- 3) Debug drawing, then the 2D overlay, always last
         if (app.showDebugDraw)
@@ -362,8 +410,14 @@ int main() {
             if (game.interactive() && app.mouseCaptured && !game.paused()) {
                 hudCrosshair(w, h, app.targetMirror >= 0);
                 if (app.targetMirror >= 0) {
-                    char hint[80];
-                    std::snprintf(hint, sizeof(hint), "Q / E: turn mirror  (%.0f deg)", game.mirrors()[app.targetMirror].yawDeg);
+                    char hint[120];
+                    const Mirror& tm = game.mirrors()[app.targetMirror];
+                    if (tm.kind == MirrorKind::Splitter)
+                        std::snprintf(hint, sizeof(hint), "Beam splitter (fixed): it splits the beam in two");
+                    else if (tm.hasRail())
+                        std::snprintf(hint, sizeof(hint), "Q / E: turn (%.0f deg)    Z / C: slide (%d / %d)", tm.yawDeg, tm.slideStep, tm.slideSteps);
+                    else
+                        std::snprintf(hint, sizeof(hint), "Q / E: turn mirror  (%.0f deg)", tm.yawDeg);
                     hudTextCentered(cx, h * 0.5f + 28.0f, hint, s, 0.8f, 1.0f, 0.8f);
 
                     // Physics readout: is the laser reflecting off the front of THIS mirror right now?
@@ -378,8 +432,12 @@ int main() {
                 // Coaching / status line at the bottom, level name and help reminder at the top left.
                 hudParagraph(cx, h - 24.0f - 40.0f * s, w * 0.8f, statusText(game), s, 1.0f, 1.0f, 0.75f, true);
                 if (!app.showDebugText) {
-                    char top[96];
-                    std::snprintf(top, sizeof(top), "Level %d: %s     H = help", game.levelIndex() + 1, game.level().name.c_str());
+                    char top[140];
+                    if (app.testLevel)
+                        std::snprintf(top, sizeof(top), "LEVEL 2 TEST   case %d of 3 (keys 1 / 2 / 3)   turret aim %.0f deg   H = help",
+                                      game.caseIndex() + 1, game.turretAimDeg());
+                    else
+                        std::snprintf(top, sizeof(top), "Level %d: %s     H = help", game.levelIndex() + 1, game.level().name.c_str());
                     hudText(10.0f, 10.0f, top, 0.9f * s, 0.8f, 0.8f, 0.8f);
                 }
             }

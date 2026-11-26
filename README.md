@@ -34,6 +34,7 @@ ctest --test-dir build -C Release --output-on-failure
 | W A S D | Move |
 | Q / E | Rotate the mirror under the crosshair by 5° (hold to repeat) |
 | Left click | Capture the mouse again after Esc |
+| Z / C | Slide the mirror under the crosshair along its rail (Level 2) |
 | F | Toggle flashlight |
 | R | Restart the level |
 | P | Pause |

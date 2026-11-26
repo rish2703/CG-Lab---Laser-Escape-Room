@@ -89,6 +89,24 @@ int main() {
         CHECK(near(m.x, -2.5f + 0.4f + R));
     }
 
+    // ---- overlap tests used when a mirror slides on its rail
+    {
+        // circle vs box: overlapping, just touching (not overlapping), and clear
+        CHECK(circleOverlapsBox({ 0.8f, 0.0f }, R, { 1, -1 }, { 2, 1 }));          // 0.2 from the face, radius 0.3
+        CHECK(!circleOverlapsBox({ 0.7f, 0.0f }, R, { 1, -1 }, { 2, 1 }));         // exactly touching
+        CHECK(!circleOverlapsBox({ 0.0f, 0.0f }, R, { 1, -1 }, { 2, 1 }));
+        CHECK(circleOverlapsBox({ 1.5f, 0.0f }, R, { 1, -1 }, { 2, 1 }));          // centre inside
+        CHECK(circleOverlapsBox({ 0.9f, 1.1f }, R, { 1, -1 }, { 2, 1 }));          // near a corner (distance 0.14)
+        CHECK(!circleOverlapsBox({ 0.7f, 1.3f }, R, { 1, -1 }, { 2, 1 }));         // corner distance 0.42
+
+        // box vs box
+        CHECK(boxesOverlap2D({ 0, 0 }, { 2, 2 }, { 1, 1 }, { 3, 3 }));             // partly overlapping
+        CHECK(boxesOverlap2D({ 0, 0 }, { 2, 2 }, { 0.5f, 0.5f }, { 1, 1 }));       // one inside the other
+        CHECK(!boxesOverlap2D({ 0, 0 }, { 2, 2 }, { 2, 0 }, { 3, 2 }));            // sharing an edge only
+        CHECK(!boxesOverlap2D({ 0, 0 }, { 2, 2 }, { 3, 3 }, { 4, 4 }));            // far apart
+        CHECK(!boxesOverlap2D({ 0, 0 }, { 2, 2 }, { 1, 3 }, { 3, 4 }));            // overlap on x only
+    }
+
     std::printf(g_failures == 0 ? "ALL COLLISION TESTS PASSED\n" : "%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

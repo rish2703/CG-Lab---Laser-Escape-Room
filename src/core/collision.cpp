@@ -121,6 +121,20 @@ bool resolveCircleBox(Vec2& c, float r, Vec2 bmin, Vec2 bmax) {
     return true;
 }
 
+bool circleOverlapsBox(Vec2 c, float r, Vec2 bmin, Vec2 bmax) {
+    // Same idea as resolveCircleBox: the closest point of the box to the centre is the centre clamped into the box.
+    Vec2 q = { clampf(c.x, bmin.x, bmax.x), clampf(c.y, bmin.y, bmax.y) };
+    Vec2 diff = c - q;
+    return dot(diff, diff) < r * r;
+}
+
+bool boxesOverlap2D(Vec2 amin, Vec2 amax, Vec2 bmin, Vec2 bmax) {
+    // Two boxes overlap when they overlap on BOTH axes. The tiny tolerance makes boxes that only
+    // touch (up to float rounding error) count as NOT overlapping.
+    const float eps = 1e-4f;
+    return amin.x < bmax.x - eps && amax.x > bmin.x + eps && amin.y < bmax.y - eps && amax.y > bmin.y + eps;
+}
+
 void resolvePlayer(Vec2& c, float r, const std::vector<Box>& blockers, const Box& roomBounds) {
     for (int pass = 0; pass < 3; ++pass) {
         bool any = false;

@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** L2-1 - Beam splitter trace, multi-sensor and solver tests (done, waiting for the student to confirm)
-**Next step:** L2-2 - Sliding mirrors and the turret (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
+**Current step:** L2-2 - Sliding mirrors and the turret (done, waiting for the student to confirm)
+**Next step:** L2-3 - Case flow and terminal (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
 
 ## Machine
 
@@ -95,6 +95,14 @@
 - Solving by hand needs only the designed values; the table in LEVEL2_PLAN.md was a good starting point (the solver confirmed all hand-derived solutions, and the first search hit is a slightly different one).
 - LEVEL2_PLAN.md is still an untracked file in the repo folder (not committed yet).
 
+- L2-2 how to try it: `build\Release\laser_escape.exe --level2` (development switch) loads Level 2 directly. It is not in the play order yet (L2-3). Temporary keys there: 1 / 2 / 3 choose the case (mirrors go to the case's start, the turret swings to its aim). Normal start is unchanged.
+- Game additions (`game/game.cpp`, tests in `tests/test_game.cpp`): `startTestLevel(level)` (index -1, so finishing it leads to the ending), `selectCase(c, snap)`, `slideMirror(index, +-steps)`, `caseIndex()`, `emitter()` (working copy), `hasTurret()`, `turretAimDeg()`, `turretTargetDeg()`. The turret eases towards its target at `TURRET_SPEED` = 40 deg/s the short way round (frozen while paused), and the laser is traced from the CURRENT aim, so the beam swings with it. R keeps the current case (`resetLevel` re-selects it with the turret snapped). A splitter cannot be turned (`turnMirror` returns false).
+- Slide check (`canPlaceMirror`): the 0.8 x 0.8 m stand at the new position must not overlap obstacles, the closed door, furniture, other mirrors or the splitter, and not the player (radius 0.3 + 0.05 margin). New core helpers `circleOverlapsBox`, `boxesOverlap2D` (touching counts as not overlapping, tolerance 1e-4).
+- Keys: Z / C slide the targeted rail mirror one step towards railA / railB (hold repeats about 8 steps per second; `HoldRepeat::interval` is now a member, default 1/12 for turning), plays the click sound for now (own sound in L2-3). Q / E as before. Help overlay and README list Z / C.
+- Drawing (`gfx/props.cpp`): `drawRails` (dark floor bar, red end stops, a tick per step), carriage under a rail mirror (aligned with the rail, not with the mirror's turn), splitter with a teal frame and a translucent pane (`drawSplitterGlass`, called after all opaque things, blending and no depth writes), `drawTurret` (fixed pedestal; head turned by -aim, barrel and glowing lens), `drawSensor` now works on any wall (Node A north, Node B west). The turret pedestal is a `PropKind::TurretBase` collision prop. The lens glow follows the muzzle offset. HUD: hint shows "Q / E: turn (yaw) Z / C: slide (n / 20)" for rail mirrors and "Beam splitter (fixed)..." for the splitter; the physics readout also works on the splitter.
+- Verified visually (framebuffer capture, hook removed): Level 2 overview, case 1 solved (two beams, both nodes lit), turret aimed at -10 degrees in case 3, rail mirror targeted with its hint and readout.
+- Level 2 hint line in the HUD is still the plan's placeholder text; the real case flow (terminal, question, case intro, 0.5 s hold, door) is L2-3.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -119,3 +127,4 @@
 - Step 14: help overlay, physics readout with diagram, adaptive coaching line, polished title, pause and ending screens (real-world uses), level name and help reminder; new `ui/screens.cpp`.
 - Shortcut audit added (test 12 in `test_laser`), Level 1 shortcut documented and accepted; 6 test programs pass.
 - L2-1: ray-stack trace with beam splitter, several sensors, rails data, Level 2 data and cases, solver and shortcut audit tests (`test_level2`, 7 test programs pass).
+- L2-2: sliding rail mirrors (Z / C) with collision check, turret that swings between case aims, translucent beam splitter, rails and carriages, sensors on any wall, `--level2` development switch, new game and collision tests (7 test programs pass).

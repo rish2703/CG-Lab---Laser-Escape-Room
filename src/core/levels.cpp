@@ -83,6 +83,10 @@ static Level makeLevel2() {
     // Freestanding turret on a pedestal; the beam starts 0.5 m in front of its centre.
     L.emitter        = { { -3.2f, 1.2f, 0.0f }, { 1.0f, 0.0f, 0.0f } };
     L.emitter.muzzle = 0.5f;
+    L.turret         = true;
+    // The pedestal the turret stands on: solid for the player (it is below beam height, so the
+    // beam ignores it). The turret drawing code draws it.
+    L.props.push_back({ PropKind::TurretBase, { { -3.5f, 0.0f, -0.3f }, { -2.9f, 1.0f, 0.3f } } });
 
     // Node A on the north wall, Node B on the west wall (generous radius 0.45).
     Sensor nodeA; nodeA.pos = { 1.5f, 1.2f, -4.9f };  nodeA.radius = 0.45f;

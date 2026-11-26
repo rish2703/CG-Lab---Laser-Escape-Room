@@ -16,15 +16,27 @@ void drawObstacles(const Level& level);
 // The door panel. openAmount 0 = closed, 1 = fully slid up (animated in Step 11/12).
 void drawDoor(const Door& door, float openAmount);
 
-// Mirror with frame, glass and stand, turned by yawDeg about the Y axis.
+// Mirror with frame, glass and stand, turned by yawDeg about the Y axis. A mirror on a rail also gets
+// a small carriage; a beam splitter gets a teal frame and no solid glass.
 // Local +Z is the reflective front face (PLAN.md section 8). targeted = the
 // crosshair is on it (Step 9): the frame is drawn in a highlight colour.
 void drawMirror(const Mirror& mirror, bool targeted);
 
+// The translucent pane of a beam splitter. Call AFTER all opaque drawing (it uses blending and does not
+// write depth); the frame and stand are drawn by drawMirror.
+void drawSplitterGlass(const Mirror& splitter);
+
+// The rails of all mirrors that can slide: a dark bar on the floor with end stops and a tick per step.
+void drawRails(const std::vector<Mirror>& mirrors);
+
 // Laser emitter box on the wall with a glowing red lens (pulses with time).
 void drawEmitter(const Emitter& emitter, float time);
 
-// Sensor on the wall: dark plate, glowing ring. Dim green until hit, then bright.
+// Freestanding turret (Level 2): fixed pedestal and a head turned to aimYawDeg (beam direction
+// (cos a, 0, sin a)), with a glowing lens at the end of its barrel.
+void drawTurret(const Emitter& emitter, float aimYawDeg, float time);
+
+// Sensor on a wall (any of the four): dark plate, glowing ring. Dim green until hit, then bright.
 void drawSensor(const Sensor& sensor, bool lit, float time);
 
 // Lab dressing: desk with monitor, crates, control panel with warning beacon,

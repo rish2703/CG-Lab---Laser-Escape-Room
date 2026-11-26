@@ -94,6 +94,20 @@ int main() {
         CHECK(total30 >= 8 && total30 <= 9);
     }
 
+    // ---- HoldRepeat with a custom interval: sliding repeats about 8 times per second, turning 12
+    {
+        HoldRepeat slide; slide.interval = 1.0f / 8.0f; slide.press();
+        HoldRepeat turn;  turn.press();
+        int slideSteps = 0, turnSteps = 0;
+        for (int i = 0; i < 120; ++i) {                // 2 s at 60 fps: 0.25 s delay, then 1.75 s of repeating
+            slideSteps += slide.update(true, 1.0f / 60.0f);
+            turnSteps  += turn.update(true, 1.0f / 60.0f);
+        }
+        CHECK(slideSteps >= 13 && slideSteps <= 14);   // 1.75 s x 8 per second = 14
+        CHECK(turnSteps  >= 20 && turnSteps  <= 21);   // 1.75 s x 12 per second = 21
+        CHECK(slideSteps < turnSteps);
+    }
+
     std::printf(g_failures == 0 ? "ALL INTERACTION TESTS PASSED\n" : "%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
