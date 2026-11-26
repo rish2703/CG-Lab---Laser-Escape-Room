@@ -83,6 +83,9 @@
 - Verification method used this step: a TEMPORARY hook (since removed) made the game save its own framebuffer to a file, so every screen was checked as an image: title, help, pause, ending, readout with and without a beam hit, coaching line. All laid out correctly at 1280 x 720. Not checked at other window sizes except through `uiScale`.
 - Early in the step I tried screenshotting the window from the desktop; one capture accidentally contained another application on screen. Those images were deleted and the approach dropped in favour of the framebuffer method above.
 
+- Level 1 shortcut (found by the student while playing, 2026-11-26): mirror A alone at -160 degrees sends the beam in a diagonal south of the pillar straight into the sensor, so mirror B is not needed. PLAN.md allowed other solutions; the student accepted it for Level 1. Audit result: 73 of 5184 angle combinations solve Level 1, 72 of them skip a mirror (A = -160 with any angle for B).
+- To stop this in future levels: `Level::requireAllMirrors` (default true) and test 12 "shortcut audit" in `tests/test_laser.cpp` (all 5 degree combinations, up to 3 mirrors; fails if a solution uses fewer mirrors than the level has). Level 1 sets the flag to false with a comment. For 4 or more mirrors the audit is skipped (too many combinations): improve it before relying on it for such a level. The student will share the Level 2 plan later.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -105,3 +108,4 @@
 - Step 12: start-up flashlight flicker, glow sparks at mirror hits and at the sensor, new `test_effects` and flicker tests in `test_game` (6 test programs pass).
 - Step 13: generated sound effects, miniaudio audio module, sounds hooked to mirror turns, solve, door, ending; hum and ambient loops; works without an audio device.
 - Step 14: help overlay, physics readout with diagram, adaptive coaching line, polished title, pause and ending screens (real-world uses), level name and help reminder; new `ui/screens.cpp`.
+- Shortcut audit added (test 12 in `test_laser`), Level 1 shortcut documented and accepted; 6 test programs pass.

@@ -8,6 +8,8 @@
 #include "core/collision.h"
 #include <cstdio>
 #include <cmath>
+#include <set>
+#include <vector>
 
 static int g_failures = 0;      // failed checks in total
 static int g_testFails = 0;     // failed checks in the current test
@@ -219,6 +221,56 @@ static void test11_wrapYaw() {
     CHECK(near(wrapYawDeg(-135.0f - 5.0f), -140.0f));
 }
 
+// 12. Shortcut audit. Tries EVERY combination of mirror angles in 5 degree steps (72 values per
+//     mirror) and counts the combinations that reach the sensor. A "shortcut" is a solution in
+//     which the beam does not bounce off all the mirrors (a mirror that could be left alone).
+//     Levels with requireAllMirrors = true must have none. The numbers are printed for information.
+static void test12_shortcutAudit() {
+    for (const Level& L : allLevels()) {
+        const int M = (int)L.mirrors.size();
+        if (M > 3) {                                   // 72^4 = 27 million traces: too slow for a unit test
+            std::printf("    level '%s': %d mirrors, audit skipped (too many combinations)\n", L.name.c_str(), M);
+            continue;
+        }
+        const std::vector<Box> blockers = laserBlockers(L, true);
+        const int N = 72;                              // yaw = -175, -170, ... 175, 180
+        std::vector<int> idx(M, 0);
+        int solutions = 0, shortcuts = 0;
+        char firstShortcut[128] = "";
+
+        while (true) {
+            std::vector<Mirror> ms = L.mirrors;
+            for (int i = 0; i < M; ++i) ms[i].yawDeg = -175.0f + 5.0f * idx[i];
+
+            Sensor s = L.sensor;
+            std::vector<MirrorHit> hits;
+            traceLaser(L.emitter, ms, blockers, L.room, s, 8, &hits);
+            if (s.hit) {
+                ++solutions;
+                std::set<int> used;                    // which mirrors the beam actually bounced off
+                for (const MirrorHit& h : hits) used.insert(h.mirror);
+                if ((int)used.size() < M) {
+                    ++shortcuts;
+                    if (firstShortcut[0] == '\0') {
+                        int n = 0;
+                        for (int i = 0; i < M && n < 100; ++i)
+                            n += std::snprintf(firstShortcut + n, sizeof(firstShortcut) - n, "mirror %d = %.0f  ", i, ms[i].yawDeg);
+                    }
+                }
+            }
+            int d = 0;                                 // next combination (an odometer over the mirrors)
+            while (d < M && ++idx[d] == N) { idx[d] = 0; ++d; }
+            if (d == M) break;
+        }
+
+        std::printf("    level '%s': %d of %d angle combinations solve it, %d of them skip a mirror%s%s\n",
+                    L.name.c_str(), solutions, (int)std::pow((double)N, M), shortcuts,
+                    shortcuts ? "  e.g. " : "", firstShortcut);
+        CHECK(solutions > 0);
+        if (L.requireAllMirrors) CHECK(shortcuts == 0);
+    }
+}
+
 // ---------------------------------------------------------------------------
 static void run(const char* name, void (*fn)()) {
     g_testFails = 0;
@@ -238,6 +290,7 @@ int main() {
     run("9 hit info: incidence = reflection angle", test9_hitInfo);
     run("10 props are clear of the solution beam", test10_propsClearOfBeam);
     run("11 yaw wraps into (-180, 180]", test11_wrapYaw);
+    run("12 shortcut audit: levels that forbid shortcuts have none", test12_shortcutAudit);
     std::printf(g_failures == 0 ? "\nALL TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

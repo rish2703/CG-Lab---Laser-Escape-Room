@@ -29,6 +29,10 @@ static Level makeLevel1() {
     Mirror B; B.pos = { -2.5f, 1.2f, -3.0f }; B.yawDeg = -30.0f;
     L.mirrors        = { A, B };
     L.solutionYawDeg = { -135.0f, 45.0f };
+    // Known and accepted for Level 1: mirror A alone at about -160 degrees sends the beam in a
+    // diagonal that passes south of the pillar straight into the sensor, so mirror B is not needed.
+    // New levels must NOT have this (requireAllMirrors stays true and the audit test checks it).
+    L.requireAllMirrors = false;
 
     // Pillar in the middle of the straight path (z = 3).
     L.obstacles.push_back({ { -0.5f, 0.0f, 2.5f }, { 0.5f, 3.0f, 3.5f } });

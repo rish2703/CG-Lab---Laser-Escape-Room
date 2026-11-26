@@ -17,6 +17,10 @@ struct Level {
 
     std::vector<Mirror> mirrors;          // yawDeg here = the START yaw
     std::vector<float>  solutionYawDeg;   // one per mirror: a yaw set that solves the level
+    // true  = every angle combination that solves the level must use ALL mirrors (no shortcut with
+    //         fewer mirrors). The "shortcut audit" test in tests/test_laser.cpp enforces this.
+    // false = shortcuts are known and accepted for this level (Level 1 has one).
+    bool requireAllMirrors = true;
 
     std::vector<Box> obstacles;           // pillars and alcove walls (block beam and player)
     std::vector<Prop> props;              // desk, crates, console (block the player only)

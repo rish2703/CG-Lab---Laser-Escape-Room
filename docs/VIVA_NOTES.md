@@ -130,3 +130,10 @@ Short explanations per module, added after each step.
 - **Application (CO4):** an optics trainer for school students; periscopes, laser alarms, solar mirror concentrators and optical communication use the same law.
 - **Why the diagram uses a stipple pattern:** the dashed normal line is drawn with `glLineStipple`, an OpenGL 1.1 feature, so no newer functions are needed.
 - **Adaptive hints:** a small decision rule on what the beam is doing (number of bounces, distance of its end to the sensor), not a script, so it works for any mirror angles.
+
+## Level design check - the shortcut audit (tests/test_laser.cpp, test 12)
+
+- **Brute force over a small space:** each mirror has 72 possible angles (5 degree steps), so two mirrors give 72 x 72 = 5,184 combinations; tracing each takes microseconds, so every combination can be tested.
+- **What it found:** in Level 1 mirror A alone at -160 degrees reaches the sensor (the beam passes south of the pillar), so 72 of the 73 solutions skip mirror B.
+- **Why the pillar does not stop it:** the pillar only blocks the straight line along z = 3; a diagonal beam passes beside it.
+- **How it is handled:** Level 1 is marked as accepted (`requireAllMirrors = false`); new levels must pass the audit automatically.
