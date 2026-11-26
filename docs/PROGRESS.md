@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** L2-3 - Case flow, terminal and level select (done, waiting for the student to confirm)
-**Next step:** L2-4 - Room dressing and the Level 1 panel fix (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
+**Current step:** L2-4 - Room dressing and the status panel (done, waiting for the student to confirm)
+**Next step:** L2-5 - Tune, playtest and document, then tag `level2` (see LEVEL2_PLAN.md). Order of work: L2-1..L2-5, then PLAN.md Step 15 (polish both levels), then Step 16 (docs).
 
 ## Machine
 
@@ -114,6 +114,14 @@
 - Verified visually with a temporary framebuffer hook (removed): title with level buttons, terminal near with its prompt, question overlay, wrong-answer message, Node A lit status, case cleared. NOT verified by a human yet: hover highlight and clicking the buttons, audio timing of the four new sounds, the feel of the 0.5 s hold.
 - Windows header gotcha: `NEAR` is a macro (windef.h); do not use it as an identifier.
 
+- L2-4 data: `Prop::blocksLaser` (racks and the workbench also stop the beam; `laserBlockers` includes them, so the solver, the audit and mirror targeting all see them), `PropKind::ServerRack`, `Workbench`, `OpticalTable`, `Level::networkLab`. Level 2 props: 6 server racks along the east wall (x 4.0..4.9, z -3.0..1.75, 2.1 m tall), workbench on the west wall (x -4.9..-4.2, z -2.2..0.8), optical table in the south-east (x 2.4..4.8, z 3.6..4.5), a control panel with beacon west of the door (x -2.6..-1.5), plus the existing terminal and turret pedestal. Level 2 spawn moved to (2.6, 1.6, 2.4). All furniture is clear of the beam corridors; tests B and C1 pass with it in place.
+- L2-4 drawing (`gfx/props.cpp`): `drawServerRack` (9 units, 36 emissive LEDs, each with its own hash-based colour, rhythm and phase), `drawWorkbench` + `drawMonitorAt` (3 monitors with blinking text, keyboards, an oscilloscope with a moving trace, a cable reel), `drawOpticalTable` (steel top, 5 cm grid of holes as ONE quad batch, posts with tiny mirrors, a red laser head), `drawNetworkCeiling` (3 open cable trays with hanger rods, cables from the tray into each rack, cable loops hanging at about 2.5 m; the network lab has no wall pipes). Fan and exit markers are shared with Level 1. `drawLabProps(level, solved, time, ledMode)`: 0 = LEDs blink, 1 = all flash green (CaseClear), 2 = all steady green (`game.solved()`).
+- Status panel (both levels): `drawControlPanel` now has a dark screen with 3D text "NO POWER" (pulsing red) until the level is solved, then "POWER ON" (green). The text is drawn with stb_easy_font in the world (`drawWorldTextNorth`: quads in font pixels, scaled to metres, y flipped, rotated 180 degrees about Y so it reads correctly from the north). The old status bar was removed.
+- New `tests/test_layout.cpp`: 5 cm grid flood fill with the real player (radius 0.3) for every level and every combination of the rail mirrors at both rail ends: spawn is walkable, terminal usable with the door CLOSED, exit reachable with the door open, every mirror reachable within 2 m, at least 97 % of the free floor reachable. It also prints INFORMATION about tight squeezes using a wider (0.4 m) player.
+- FINDING (open question for the student): in LEVEL 1 the pillar's south face (z = 3.5) is only 0.5 m from the line where the alcove walls begin (z = 4.0), narrower than the player (0.6 m). The exit is reachable only through a thin diagonal gap between the pillar's SE corner and the alcove wall's NW corner (about 0.1 m of slack): passable but tight, and a 10 cm grid could not even find it. Level 2 has no tight spot. Suggested fix if wanted: make the pillar thinner in z (for example z 2.7..3.3: it still blocks the beam at z = 3 and leaves a 0.7 m gap), then re-run all tests (the Level 1 shortcut audit numbers may change). Not changed.
+- Verified visually (temporary framebuffer hook, removed): racks with blinking LEDs, workbench with monitors and oscilloscope, optical table, hanging cables, all racks flashing green during CaseClear, Level 1 panel red then green, Level 2 panel red. NOT verified by a person: how the LED blinking feels, brightness in the dark room.
+- Tests: 8 test programs pass (new: layout).
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -140,3 +148,4 @@
 - L2-1: ray-stack trace with beam splitter, several sensors, rails data, Level 2 data and cases, solver and shortcut audit tests (`test_level2`, 7 test programs pass).
 - L2-2: sliding rail mirrors (Z / C) with collision check, turret that swings between case aims, translucent beam splitter, rails and carriages, sensors on any wall, `--level2` development switch, new game and collision tests (7 test programs pass).
 - L2-3: Level 2 case flow (intro, terminal question, align, 0.5 s hold, clear, next case), question generator, terminal prop, Level 2 HUD, four new sounds, Level 1 -> Level 2 transition, and level select on the title screen (extra request); 7 test programs pass.
+- L2-4: Level 2 network-lab dressing (racks with LEDs, workbench, optical table, cable trays), laser-blocking props, status panel screen on both levels, layout test (8 test programs pass). Level 1 exit squeeze reported, not changed.

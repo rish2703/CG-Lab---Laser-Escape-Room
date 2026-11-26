@@ -439,7 +439,8 @@ int main(int argc, char** argv) {
         else              drawEmitter(level.emitter, time);                        // Level 1: fixed on the wall
         for (size_t i = 0; i < level.sensors.size(); ++i)                          // lit while the beam touches it, and for good once solved
             drawSensor(level.sensors[i], game.solved() || game.sensors()[i].hit, time);
-        drawLabProps(level, game.solved(), time);
+        const int ledMode = game.solved() ? 2 : (game.state() == GameState::CaseClear ? 1 : 0);   // rack LEDs: blink / flash green / steady green
+        drawLabProps(level, game.solved(), time, ledMode);
         drawTerminals(level, game.laserOn(), game.terminalNearby(), time);          // Level 2 terminal: amber waiting, green powered
         drawRails(game.mirrors());                                                 // rails of sliding mirrors
         for (const Mirror& m : game.mirrors())                                     // translucent panes LAST (blending, no depth writes)

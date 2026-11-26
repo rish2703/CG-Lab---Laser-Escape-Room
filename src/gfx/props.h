@@ -47,4 +47,6 @@ void drawTerminals(const Level& level, bool powered, bool playerNearby, float ti
 // Lab dressing: desk with monitor, crates, control panel with warning beacon,
 // wall pipes, ceiling fan, exit markers. `solved` turns the beacon and panel
 // lights green. `time` (seconds) drives the spinning fan and beacon.
-void drawLabProps(const Level& level, bool solved, float time);
+// ledMode (network lab only): 0 = the rack LEDs blink in their own rhythm, 1 = they all flash green
+// together (a case was just cleared), 2 = they all stay green (the level is solved).
+void drawLabProps(const Level& level, bool solved, float time, int ledMode = 0);

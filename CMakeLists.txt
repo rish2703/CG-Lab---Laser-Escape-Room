@@ -113,6 +113,11 @@ target_link_libraries(test_interaction PRIVATE game_core)
 set_project_warnings(test_interaction)
 add_test(NAME interaction_tests COMMAND test_interaction)
 
+add_executable(test_layout tests/test_layout.cpp)
+target_link_libraries(test_layout PRIVATE game_core)
+set_project_warnings(test_layout)
+add_test(NAME layout_tests COMMAND test_layout)
+
 add_executable(test_level2 tests/test_level2.cpp)
 target_link_libraries(test_level2 PRIVATE game_core)
 set_project_warnings(test_level2)

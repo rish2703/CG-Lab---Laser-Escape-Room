@@ -27,6 +27,7 @@ struct Level {
 
     Room    room;
     Emitter emitter;
+    bool    networkLab = false;           // dress the room as a network lab (Level 2): racks, cable trays, optical table
     bool    turret = false;               // true = a freestanding turret that swings between aims (Level 2),
                                           // false = a fixed emitter on the wall (Level 1)
     std::vector<Sensor> sensors;         // Level 1: one sensor. Level 2: Node A and Node B.
@@ -72,6 +73,6 @@ std::vector<Mirror> caseMirrors(const Level& level, int caseIndex, bool solution
 // almost fully open (openAmount > 0.9), and the lab furniture.
 std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& mirrors, float doorOpenAmount);
 
-// Boxes that block the laser right now: the level's obstacles, plus the door
-// panel while the door is still closed.
+// Boxes that block the laser right now: the level's obstacles, the tall furniture that
+// blocks it (props with blocksLaser), and the door panel while the door is still closed.
 std::vector<Box> laserBlockers(const Level& level, bool doorClosed);

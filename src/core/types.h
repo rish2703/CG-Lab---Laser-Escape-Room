@@ -47,10 +47,12 @@ struct Box {
 // TurretBase = the pedestal of the Level 2 turret (solid for the player; the turret code draws it).
 // Terminal = the Level 2 console where the reflection question is answered (solid for the player;
 // drawn by drawTerminals, which needs to know whether the laser is powered).
-enum class PropKind { Desk, Crate, ControlPanel, TurretBase, Terminal };
+// ServerRack, Workbench and OpticalTable dress the Level 2 network lab.
+enum class PropKind { Desk, Crate, ControlPanel, TurretBase, Terminal, ServerRack, Workbench, OpticalTable };
 struct Prop {
     PropKind kind;
     Box      box;
+    bool     blocksLaser = false;   // tall furniture (racks, the workbench) also stops the beam
 };
 
 // The laser source. dir is horizontal and normalised. The beam starts `muzzle` metres in front

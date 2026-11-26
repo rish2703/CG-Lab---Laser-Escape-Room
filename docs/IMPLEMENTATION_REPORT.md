@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 to L2-3 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 to 14 in section 16, L2-1 to L2-4 in section 17). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -672,3 +672,28 @@ CaseIntro  (mirrors at the case's start poses, turret swings, laser OFF, termina
 **Verification.** A temporary hook (removed before the commit) saved the game's own framebuffer, so the new screens were inspected as images: the title screen with its level buttons, the amber terminal with its "Press T" prompt, the question overlay with the three options, the wrong-answer message, Node A lit with its coaching line, and a cleared case with both nodes green. Not verified by a person yet: the mouse hover highlight and clicking the level buttons, the timing and volume of the four new sounds, and how the 0.5 s hold feels.
 
 **A Windows detail worth remembering:** `NEAR` is a macro defined by the Windows headers (it expands to nothing), so it cannot be used as a variable name; this broke a first version of the temporary test hook.
+
+### 17.4 Step L2-4: room dressing and the status panel
+
+**Goal.** Make Level 2 look like a networking lab and make the status panel say what is happening, without ever putting furniture in the way of a beam or of the player.
+
+**Furniture is data, and tall furniture blocks the beam.** Props gained a flag `blocksLaser`. Server racks (2.1 m tall) and the workbench (with its monitors) set it, and `laserBlockers` adds them to the obstacles, so the beam stops at a rack instead of passing through it, and mirror targeting cannot see through them. Because the solver, the shortcut audit and the case flow all use `laserBlockers`, they automatically test the room with the furniture in place; the designed solutions still light both nodes, and the solution counts and the audit results are unchanged.
+
+| Prop | Where | Notes |
+|---|---|---|
+| 6 server racks | east wall, x 4.0 to 4.9, z -3.0 to 1.75 | 9 units and 36 LEDs each; the beam stops at them |
+| Workbench | west wall, x -4.9 to -4.2, z -2.2 to 0.8 | 3 monitors, keyboards, oscilloscope, cable reel; 0.8 m clear of Node B's beam |
+| Optical table | south-east, x 2.4 to 4.8, z 3.6 to 4.5 | hole grid, optical posts with mirrors, red laser head |
+| Control panel with beacon | west of the door | same prop as Level 1 |
+| Terminal, turret pedestal | as in L2-3 / L2-2 | |
+| Cable trays and cables | ceiling, 2.7 m | decoration only, far above the beam (y = 1.2) |
+
+**The rack LEDs** are small emissive blocks. Every LED gets its colour (60 % green, 25 % amber, 15 % blue), its blink rate (1.5 to 6.5 Hz) and its phase from a hash of its index, so the pattern looks random but is repeatable: `on = sin(time x rate + phase) > 0.15`. Three modes: normal blinking; all LEDs flash green together at 5 Hz while a case is cleared (`CaseClear`); all LEDs steady green once the level is solved.
+
+**3D text on the status panel.** The panel's screen shows "NO POWER" in pulsing red until the level is solved and "POWER ON" in green afterwards, on both levels. The text is drawn with the same bitmap font as the HUD: the font gives quads in "pixels" with y downward, so the code scales them to metres, flips y, and rotates 180 degrees about the vertical axis so the text reads left to right for a viewer standing north of the panel (looking south). It is drawn with lighting off, like every glowing part.
+
+**Layout test** (`tests/test_layout.cpp`). A room full of furniture can accidentally wall the player off. The floor is cut into 5 cm cells; a cell is walkable if a player circle of radius 0.3 m centred there touches no solid box and stays inside the room; a flood fill from the spawn point finds everything reachable on foot. For both levels, and for every combination of the two rail mirrors at the ends of their rails (the worst cases), it checks that the spawn is walkable, that the terminal is usable with the door closed, that the exit zone is reachable with the door open, that every mirror can be approached within 2 m, and that at least 97 % of the free floor is reachable (no hidden pockets). A second, information-only pass uses a wider player (0.4 m) to report tight squeezes.
+
+**Finding in Level 1 (reported, not changed).** The first version of the test used 10 cm cells and reported that Level 1's exit was unreachable. The cause is real: the pillar's south face is at z = 3.5 and the alcove walls begin at z = 4.0, a gap of only 0.5 m for a 0.6 m wide player. The exit can only be reached through a thin diagonal gap between the pillar's south-east corner and the alcove wall's north-west corner (distance between the two corners 0.707 m, so about 0.1 m of slack). With 5 cm cells the test confirms that it is reachable, but the "wider player" pass shows how tight it is. Level 2 has no such spot. A possible fix is a pillar that is thinner in z (for example 2.7 to 3.3, which still blocks the beam along z = 3 and leaves a 0.7 m gap); it would need the Level 1 tests and the shortcut audit to be re-run.
+
+**Verification.** Images saved from the game's own framebuffer (temporary hook, removed before the commit): the rack row with blinking LEDs, the workbench with monitors, the optical table, the hanging cables, all racks flashing green during a cleared case, and the status panel in three states (Level 1 "NO POWER", Level 1 "POWER ON", Level 2 "NO POWER"). Not verified by a person yet: how the blinking feels and how bright the LEDs look in the dark room.

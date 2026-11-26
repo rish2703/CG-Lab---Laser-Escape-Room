@@ -3,6 +3,8 @@
 #include "gfx/props.h"
 #include "gfx/draw.h"
 #include "gfx/gl.h"
+#include "core/effects.h"      // hash01: repeatable pseudo-random numbers (LED patterns)
+#include "stb_easy_font.h"     // third_party: also used for 3D text on the status panel
 #include <cmath>
 
 // Cell size of the lit surfaces (metres). Small cells = smoother flashlight spot.
@@ -423,6 +425,27 @@ static void drawBeacon(float x, float y, float z, bool solved, float time) {
     glPopMatrix();
 }
 
+// Text on a surface in the 3D world, drawn with the same bitmap font as the HUD (stb_easy_font gives
+// quads in "pixels", y downward). Meant for a wall facing NORTH (-Z, towards a viewer who looks south):
+// the text is centred at (cx, cy, cz), `k` = metres per font pixel. Call it while lighting is off.
+static void drawWorldTextNorth(const char* text, float cx, float cy, float cz, float k) {
+    static char buffer[4000];
+    int quads = stb_easy_font_print(0, 0, (char*)text, nullptr, buffer, sizeof(buffer));
+    float width = (float)stb_easy_font_width((char*)text);
+    glPushMatrix();
+    glTranslatef(cx, cy, cz);
+    glRotatef(180.0f, 0, 1, 0);              // local +X now points to world -X = the RIGHT of a viewer facing south
+    glScalef(k, -k, 1.0f);                   // pixels -> metres, and flip y (the font's y grows downward)
+    glTranslatef(-width * 0.5f, -4.0f, 0.0f);   // centre the text (about 8 pixels tall)
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 16, buffer);
+    glDrawArrays(GL_QUADS, 0, quads * 4);
+    glDisableClientState(GL_VERTEX_ARRAY);
+    glPopMatrix();
+}
+
+// Console with a status screen: red "NO POWER" until the level is solved, then green "POWER ON";
+// a warning beacon on top. Used on both levels (it faces -Z, towards the room).
 static void drawControlPanel(const Box& b, bool solved, float time) {
     const float cx = (b.min.x + b.max.x) * 0.5f;
 
@@ -432,26 +455,237 @@ static void drawControlPanel(const Box& b, bool solved, float time) {
     glColor3f(0.14f, 0.15f, 0.18f);
     drawBox({ b.min.x - 0.02f, b.max.y, b.min.z - 0.02f }, { b.max.x + 0.02f, b.max.y + 0.04f, b.max.z });
 
-    // Buttons and indicator lights on the front face (it faces -Z, towards the room).
     const float fz = b.min.z - 0.012f;
     beginEmissive();
+
+    // The screen: dark glass with a frame of light, and the status text in the middle.
+    glColor3f(0.02f, 0.03f, 0.03f);
+    boxAt(cx, 1.12f, fz + 0.006f, 0.90f, 0.28f, 0.008f);
+    if (solved) glColor3f(0.2f, 0.95f, 0.3f);
+    else        glColor3f(0.55f + 0.45f * std::sin(time * 3.0f), 0.06f, 0.06f);   // pulsing red
+    drawWorldTextNorth(solved ? "POWER ON" : "NO POWER", cx, 1.12f, fz - 0.002f, 0.0135f);
+
+    // Buttons and indicator lights below the screen.
     for (int row = 0; row < 2; ++row) {
         for (int col = 0; col < 4; ++col) {
             bool on = ((row * 4 + col) % 3 == 0);
             float px = cx - 0.36f + col * 0.24f;
-            float py = 0.80f + row * 0.18f;
+            float py = 0.62f + row * 0.18f;
             if (solved)  glColor3f(0.1f, on ? 0.9f : 0.4f, 0.2f);
             else         glColor3f(on ? 0.9f : 0.35f, on ? 0.15f : 0.08f, 0.1f);
             boxAt(px, py, fz, 0.10f, 0.08f, 0.024f);
         }
     }
-    // A long status bar: red (power failed) -> green (restored).
-    if (solved) glColor3f(0.15f, 0.9f, 0.3f);
-    else        glColor3f(0.8f * (0.6f + 0.4f * std::sin(time * 3.0f)), 0.05f, 0.05f);
-    boxAt(cx, 1.15f, fz, 0.9f, 0.05f, 0.024f);
     endEmissive();
 
     drawBeacon(cx, b.max.y + 0.04f, (b.min.z + b.max.z) * 0.5f, solved, time);
+}
+
+// ------------------------------------------------------------------ Level 2: the network lab
+// One server rack. It faces -X (towards the room). ledMode: 0 = every LED blinks in its own rhythm
+// (green, amber or blue), 1 = all LEDs flash green together (a case was just cleared),
+// 2 = all LEDs stay green (the level is solved).
+static void drawServerRack(const Box& b, int ledMode, float time, int index) {
+    const float fx = b.min.x;                                   // the front face
+    const float width = b.max.z - b.min.z;
+
+    glColor3f(0.10f, 0.11f, 0.13f);
+    drawBox(b.min, b.max);                                      // body
+    glColor3f(0.17f, 0.18f, 0.21f);                             // front frame: two posts and a top plate
+    drawBox({ fx - 0.02f, 0.0f, b.min.z },          { fx + 0.02f, b.max.y, b.min.z + 0.03f });
+    drawBox({ fx - 0.02f, 0.0f, b.max.z - 0.03f },  { fx + 0.02f, b.max.y, b.max.z });
+    drawBox({ fx - 0.02f, b.max.y - 0.04f, b.min.z }, { b.max.x, b.max.y, b.max.z });
+
+    // Nine equipment units (servers and switches), alternating shades.
+    for (int row = 0; row < 9; ++row) {
+        float y0 = 0.12f + row * 0.2f;
+        if (row & 1) glColor3f(0.22f, 0.23f, 0.27f); else glColor3f(0.17f, 0.18f, 0.21f);
+        drawBox({ fx - 0.014f, y0, b.min.z + 0.04f }, { fx + 0.01f, y0 + 0.16f, b.max.z - 0.04f });
+    }
+
+    // The LEDs: 4 per unit, small emissive blocks on the front.
+    beginEmissive();
+    for (int row = 0; row < 9; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            unsigned int id = (unsigned int)(index * 100 + row * 4 + col);
+            float phase = hash01(id) * 6.2832f;
+            float freq  = 1.5f + hash01(id + 7u) * 5.0f;                      // each LED blinks at its own speed
+            float on    = (std::sin(time * freq + phase) > 0.15f) ? 1.0f : 0.2f;
+            float r, g, bl;
+            if (ledMode == 2) {                                               // solved: calm steady green
+                r = 0.10f; g = 0.95f; bl = 0.25f; on = 1.0f;
+            } else if (ledMode == 1) {                                        // case cleared: all flash green together
+                r = 0.10f; g = 0.95f; bl = 0.25f; on = (std::fmod(time * 5.0f, 1.0f) < 0.5f) ? 1.0f : 0.15f;
+            } else {
+                float pick = hash01(id + 13u);                                // mostly green, some amber, a few blue
+                if      (pick < 0.60f) { r = 0.10f; g = 0.90f; bl = 0.20f; }
+                else if (pick < 0.85f) { r = 1.00f; g = 0.60f; bl = 0.10f; }
+                else                   { r = 0.20f; g = 0.50f; bl = 1.00f; }
+            }
+            glColor3f(r * on, g * on, bl * on);
+            float z = b.min.z + 0.12f + col * (width - 0.24f) / 3.0f;
+            boxAt(fx - 0.020f, 0.12f + row * 0.2f + 0.08f, z, 0.012f, 0.025f, 0.025f);
+        }
+    }
+    endEmissive();
+}
+
+// A computer monitor standing at (x, y, z) with its screen turned to face the direction given by yawDeg
+// (0 = looks towards +Z, 90 = towards +X). The text lines blink a little.
+static void drawMonitorAt(float x, float y, float z, float yawDeg, float time, float phase) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glRotatef(yawDeg, 0, 1, 0);
+    glColor3f(0.10f, 0.10f, 0.12f);
+    boxAt(0.0f, 0.01f, 0.0f, 0.28f, 0.02f, 0.18f);           // foot
+    boxAt(0.0f, 0.10f, 0.0f, 0.05f, 0.18f, 0.05f);           // neck
+    boxAt(0.0f, 0.38f, 0.0f, 0.66f, 0.40f, 0.04f);           // bezel
+    beginEmissive();
+    glColor3f(0.06f, 0.30f, 0.38f);
+    boxAt(0.0f, 0.38f, 0.021f, 0.58f, 0.32f, 0.004f);        // screen
+    float blink = (std::sin(time * 2.0f + phase) > 0.0f) ? 1.0f : 0.5f;
+    glColor3f(0.3f * blink, 0.9f * blink, 0.6f * blink);
+    for (int i = 0; i < 4; ++i)
+        boxAt(-0.08f, 0.50f - 0.07f * i, 0.024f, 0.36f - 0.06f * (i & 1), 0.02f, 0.004f);
+    endEmissive();
+    glPopMatrix();
+}
+
+// Workbench along the west wall: three monitors facing east, keyboards, an oscilloscope and a cable reel.
+static void drawWorkbench(const Box& b, float time) {
+    const float topY = 0.84f;
+    const float len = b.max.z - b.min.z;
+    const float cx = (b.min.x + b.max.x) * 0.5f;
+
+    glColor3f(0.30f, 0.32f, 0.36f);
+    drawBox({ b.min.x, topY, b.min.z }, { b.max.x, b.max.y, b.max.z });                 // top
+    glColor3f(0.14f, 0.15f, 0.18f);
+    const float leg = 0.06f;
+    drawBox({ b.min.x, 0, b.min.z }, { b.min.x + leg, topY, b.min.z + leg });            // legs
+    drawBox({ b.max.x - leg, 0, b.min.z }, { b.max.x, topY, b.min.z + leg });
+    drawBox({ b.min.x, 0, b.max.z - leg }, { b.min.x + leg, topY, b.max.z });
+    drawBox({ b.max.x - leg, 0, b.max.z - leg }, { b.max.x, topY, b.max.z });
+    drawBox({ b.min.x + leg, 0.25f, b.min.z + leg }, { b.max.x - leg, 0.30f, b.max.z - leg });   // lower shelf
+
+    for (int i = 0; i < 3; ++i) {
+        float z = b.min.z + len * (i + 0.5f) / 3.0f;
+        drawMonitorAt(b.min.x + 0.22f, b.max.y, z, 90.0f, time, i * 1.7f);              // facing +X, into the room
+        glColor3f(0.10f, 0.10f, 0.12f);
+        boxAt(cx + 0.12f, b.max.y + 0.015f, z, 0.14f, 0.03f, 0.40f);                     // keyboard
+    }
+    // Oscilloscope at the south end of the bench: a box with a glowing green trace.
+    const float oz = b.max.z - 0.22f;
+    glColor3f(0.22f, 0.24f, 0.28f);
+    boxAt(cx + 0.05f, b.max.y + 0.11f, oz, 0.30f, 0.22f, 0.28f);
+    beginEmissive();
+    glColor3f(0.1f, 0.9f, 0.3f);
+    boxAt(cx - 0.101f, b.max.y + 0.13f, oz, 0.004f, 0.10f, 0.20f);
+    glColor3f(0.4f, 1.0f, 0.5f);
+    for (int i = 0; i < 6; ++i)
+        boxAt(cx - 0.104f, b.max.y + 0.13f + 0.03f * std::sin(time * 3.0f + i * 1.2f), oz - 0.08f + 0.03f * i, 0.003f, 0.012f, 0.025f);
+    endEmissive();
+    // A reel of blue cable on the shelf below.
+    glColor3f(0.15f, 0.30f, 0.70f);
+    pipeAlongX(cx - 0.1f, 0.30f, b.min.z + 0.5f, 0.25f, 0.12f);
+}
+
+// Long optical table in the south-east: a thick steel top with a grid of tiny holes, a few optical
+// posts with mirror mounts, and a small laser head. Nothing on it is near the beams.
+static void drawOpticalTable(const Box& b, float time) {
+    const float topY = 0.78f;
+    // Pneumatic legs and a frame under the top.
+    glColor3f(0.16f, 0.17f, 0.20f);
+    const float inset = 0.15f;
+    const float xs[2] = { b.min.x + inset, b.max.x - inset }, zs[2] = { b.min.z + inset, b.max.z - inset };
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 2; ++j) {
+            glPushMatrix();
+            glTranslatef(xs[i], 0.0f, zs[j]);
+            drawCylinder(0.07f, topY - 0.17f, 12);
+            glPopMatrix();
+        }
+    drawBox({ b.min.x + 0.1f, topY - 0.17f, b.min.z + 0.1f }, { b.max.x - 0.1f, topY, b.max.z - 0.1f });
+    glColor3f(0.58f, 0.61f, 0.65f);
+    drawBox({ b.min.x, topY, b.min.z }, { b.max.x, b.max.y, b.max.z });                  // the steel top
+
+    // The hole grid (every 10 cm): one batch of tiny dark squares.
+    glColor3f(0.08f, 0.09f, 0.10f);
+    glNormal3f(0, 1, 0);
+    glBegin(GL_QUADS);
+    const float h = 0.009f, y = b.max.y + 0.0008f;
+    for (float x = b.min.x + 0.1f; x < b.max.x - 0.05f; x += 0.1f)
+        for (float z = b.min.z + 0.1f; z < b.max.z - 0.05f; z += 0.1f) {
+            glVertex3f(x - h, y, z + h); glVertex3f(x + h, y, z + h);
+            glVertex3f(x + h, y, z - h); glVertex3f(x - h, y, z - h);
+        }
+    glEnd();
+
+    // Optical posts with small mirror mounts (decoration), at a few grid points.
+    const float px[4] = { 2.8f, 3.2f, 3.8f, 4.3f }, pz[4] = { 3.9f, 4.2f, 3.8f, 4.1f }, yaw[4] = { 30.0f, -60.0f, 100.0f, 10.0f };
+    for (int i = 0; i < 4; ++i) {
+        glColor3f(0.30f, 0.32f, 0.36f);
+        glPushMatrix();
+        glTranslatef(px[i], b.max.y, pz[i]);
+        drawCylinder(0.012f, 0.14f, 8);
+        glTranslatef(0.0f, 0.14f, 0.0f);
+        glRotatef(yaw[i], 0, 1, 0);
+        glColor3f(0.65f, 0.85f, 0.95f);
+        boxAt(0.0f, 0.0f, 0.0f, 0.05f, 0.05f, 0.008f);       // a tiny mirror
+        glPopMatrix();
+    }
+    // Laser head at the west end, with a small red lens that glows.
+    glColor3f(0.30f, 0.10f, 0.10f);
+    boxAt(b.min.x + 0.3f, b.max.y + 0.05f, b.min.z + 0.45f, 0.20f, 0.10f, 0.10f);
+    beginEmissive();
+    float glow = 0.6f + 0.4f * std::sin(time * 5.0f);
+    glColor3f(glow, 0.05f, 0.05f);
+    boxAt(b.min.x + 0.405f, b.max.y + 0.05f, b.min.z + 0.45f, 0.012f, 0.025f, 0.025f);
+    endEmissive();
+}
+
+// Open cable trays under the ceiling, rods that hold them, and cables that hang down.
+// Everything is above y = 2.5, far above the beam (y = 1.2).
+static void trayAlongZ(float x, float z0, float z1, float y, float ceil) {
+    glColor3f(0.25f, 0.27f, 0.30f);
+    drawBox({ x - 0.15f, y, z0 }, { x + 0.15f, y + 0.02f, z1 });                          // base
+    drawBox({ x - 0.15f, y + 0.02f, z0 }, { x - 0.135f, y + 0.08f, z1 });                 // sides
+    drawBox({ x + 0.135f, y + 0.02f, z0 }, { x + 0.15f, y + 0.08f, z1 });
+    glColor3f(0.15f, 0.16f, 0.18f);
+    for (float z = z0 + 0.3f; z < z1; z += 1.6f) pipeAlongY(x, y + 0.08f, z, ceil - y - 0.08f, 0.012f);   // hanger rods
+}
+static void trayAlongX(float z, float x0, float x1, float y, float ceil) {
+    glColor3f(0.25f, 0.27f, 0.30f);
+    drawBox({ x0, y, z - 0.15f }, { x1, y + 0.02f, z + 0.15f });
+    drawBox({ x0, y + 0.02f, z - 0.15f }, { x1, y + 0.08f, z - 0.135f });
+    drawBox({ x0, y + 0.02f, z + 0.135f }, { x1, y + 0.08f, z + 0.15f });
+    glColor3f(0.15f, 0.16f, 0.18f);
+    for (float x = x0 + 0.3f; x < x1; x += 1.6f) pipeAlongY(x, y + 0.08f, z, ceil - y - 0.08f, 0.012f);
+}
+
+static void drawNetworkCeiling(const Level& level) {
+    const float ceil = level.room.bounds.max.y;
+    const float y = 2.70f;
+    trayAlongZ(4.45f, -3.2f, 2.0f, y, ceil);                  // above the rack row
+    trayAlongX(-4.6f, -4.8f, 4.45f, y, ceil);                 // along the north wall
+    trayAlongX( 2.1f, -4.6f, 4.45f, y, ceil);                 // across the room, above the walking aisle
+
+    // Thick cables drop from the east tray into the top of each rack (racks are 2.1 m tall).
+    const float colours[3][3] = { { 0.15f, 0.30f, 0.70f }, { 0.80f, 0.70f, 0.15f }, { 0.20f, 0.20f, 0.22f } };
+    for (const Prop& p : level.props) {
+        if (p.kind != PropKind::ServerRack) continue;
+        float zc = (p.box.min.z + p.box.max.z) * 0.5f;
+        for (int k = 0; k < 3; ++k) {
+            glColor3f(colours[k][0], colours[k][1], colours[k][2]);
+            pipeAlongY(4.40f + 0.05f * k, p.box.max.y, zc - 0.12f + 0.12f * k, y - p.box.max.y, 0.017f);
+        }
+    }
+    // Loops of cable hanging from the cross tray (they end at about 2.5 m).
+    for (int i = 0; i < 10; ++i) {
+        float x = -4.0f + i * 0.85f;
+        float drop = 0.12f + 0.08f * (float)(i % 3);
+        glColor3f(colours[i % 3][0], colours[i % 3][1], colours[i % 3][2]);
+        pipeAlongY(x, y - drop, 2.1f - 0.05f * (i % 2), drop, 0.014f);
+    }
 }
 
 static void drawPipes(const Room& room) {
@@ -502,7 +736,8 @@ static void drawCeilingFan(const Room& room, float time) {
     glPopMatrix();
 }
 
-void drawLabProps(const Level& level, bool solved, float time) {
+void drawLabProps(const Level& level, bool solved, float time, int ledMode) {
+    int rackIndex = 0;
     for (const Prop& p : level.props) {
         switch (p.kind) {
             case PropKind::Desk:         drawDesk(p.box, time);               break;
@@ -510,9 +745,13 @@ void drawLabProps(const Level& level, bool solved, float time) {
             case PropKind::ControlPanel: drawControlPanel(p.box, solved, time); break;
             case PropKind::TurretBase:   break;          // drawn together with the turret (drawTurret)
             case PropKind::Terminal:     break;          // drawn by drawTerminals (it needs the laser state)
+            case PropKind::ServerRack:   drawServerRack(p.box, ledMode, time, rackIndex++); break;
+            case PropKind::Workbench:    drawWorkbench(p.box, time);          break;
+            case PropKind::OpticalTable: drawOpticalTable(p.box, time);       break;
         }
     }
-    drawPipes(level.room);
+    if (level.networkLab) drawNetworkCeiling(level);       // Level 2: cable trays instead of pipes
+    else                  drawPipes(level.room);
     drawCeilingFan(level.room, time);
 
     // Exit markers inside the alcove (hidden behind the door until it opens):

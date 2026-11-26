@@ -49,3 +49,6 @@ Raw material for the project report and presentations.
 - Tests: `ctest` runs 7 test programs, all pass (new checks in `test_collision`, `test_interaction`, `test_game`).
 - [ ] L2-3 screenshots: the title screen with the two level buttons, the terminal with its prompt, the question overlay (and the wrong-answer message), the Level 2 HUD with Node A lit, a case cleared, and the turret in two different cases. Details in `docs/IMPLEMENTATION_REPORT.md` section 17.3.
 - Good report material: the reflection question is the teaching moment of Level 2 (law of reflection applied before the laser is powered); the 0.5 s hold time as a debounce; a full play-through of both levels as an automated test.
+- [ ] L2-4 screenshots: the rack row with blinking LEDs, the racks flashing green after a cleared case, the workbench with monitors, the optical table, the status panel showing NO POWER and then POWER ON (Level 1 and Level 2). Details in `docs/IMPLEMENTATION_REPORT.md` section 17.4.
+- Good for the testing chapter: the layout test (flood fill on a 5 cm grid) and how it exposed a tight squeeze in Level 1 that a coarser grid could not even see.
+- Tests: `ctest` runs 8 test programs (new: `test_layout`), all pass.

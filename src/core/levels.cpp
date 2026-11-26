@@ -78,8 +78,9 @@ static Level makeLevel2() {
     L.hint = "The emitter has drifted. Power the laser at the terminal, then slide and turn "
              "the two mirrors so both nodes light up.";
 
-    L.spawnPos    = { 3.0f, 1.6f, 3.0f };
+    L.spawnPos    = { 2.6f, 1.6f, 2.4f };
     L.spawnYawDeg = -45.0f;                                   // looking north-west, into the room
+    L.networkLab  = true;
 
     L.room.bounds = { { -5.0f, 0.0f, -5.0f }, { 5.0f, 3.0f, 5.0f } };
 
@@ -134,6 +135,21 @@ static Level makeLevel2() {
     L.terminalPos = { -4.2f, 0.0f, 3.6f };
     L.terminalRadius = 1.8f;
     L.props.push_back({ PropKind::Terminal, { { -4.7f, 0.0f, 3.3f }, { -3.7f, 1.1f, 3.9f } } });
+
+    // ---- Network lab furniture (LEVEL2_PLAN.md section 3). All of it keeps clear of the beam corridors:
+    //      beam 1 z in [-1, 1] for x in [-3, 2];  beam 2 x in [-2.2, 0.2] for z in [-3, 0];
+    //      M1's beam x in [1, 2] for z in [-5, 0];  M2's beam along z = -3 for x in [-5, -1].
+    //      Test C1 in tests/test_level2.cpp and the solver in test B check this with the props in place.
+    // Six server racks in a row along the east wall (2.1 m tall, they also stop the beam).
+    const float rackZ[6] = { -3.0f, -2.2f, -1.4f, -0.6f, 0.2f, 1.0f };
+    for (int i = 0; i < 6; ++i)
+        L.props.push_back({ PropKind::ServerRack, { { 4.0f, 0.0f, rackZ[i] }, { 4.9f, 2.1f, rackZ[i] + 0.75f } }, true });
+    // Workbench with monitors along the west wall (monitors stand on it, so it also stops the beam).
+    L.props.push_back({ PropKind::Workbench, { { -4.9f, 0.0f, -2.2f }, { -4.2f, 0.9f, 0.8f } }, true });
+    // Long optical table in the south-east corner (the beam is never near it).
+    L.props.push_back({ PropKind::OpticalTable, { { 2.4f, 0.0f, 3.6f }, { 4.8f, 0.85f, 4.5f } } });
+    // Status panel with the warning beacon next to the door (same prop as Level 1, on the other side).
+    L.props.push_back({ PropKind::ControlPanel, { { -2.6f, 0.0f, 4.55f }, { -1.5f, 1.3f, 5.0f } } });
 
     // Exit alcove on the south wall, same pattern as Level 1.
     L.obstacles.push_back({ { -1.1f, 0.0f, 4.0f }, { -1.0f, 3.0f, 5.0f } });   // west side wall
@@ -197,6 +213,7 @@ std::vector<Box> playerBlockers(const Level& level, const std::vector<Mirror>& m
 
 std::vector<Box> laserBlockers(const Level& level, bool doorClosed) {
     std::vector<Box> boxes = level.obstacles;
+    for (const Prop& p : level.props) if (p.blocksLaser) boxes.push_back(p.box);   // racks, the workbench
     if (doorClosed) boxes.push_back(level.door.closedBox);
     return boxes;
 }

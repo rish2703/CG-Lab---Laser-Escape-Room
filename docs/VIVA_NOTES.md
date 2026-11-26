@@ -166,3 +166,12 @@ Short explanations per module, added after each step.
 - **Repeatable pseudo-randomness:** a hash of the case number picks the distractors and where the correct option is shown; same input, same question.
 - **Level select:** two rectangles on the title screen; a click is converted from window pixels to framebuffer pixels (the framebuffer can be larger than the window on a scaled display) and tested against the rectangles (point in rectangle).
 - **Game logic stays separate from OpenGL:** the whole flow (including the terminal and the question) is in `game/` and `core/`, so a full play-through of both levels is a unit test.
+
+## Level 2, step L2-4 - Dressing the room (src/gfx/props.cpp, tests/test_layout.cpp)
+
+- **Props as data with a flag:** whether a prop blocks the laser is data (`blocksLaser`), so the same solver and tests work with the furniture in place. A tall rack stops the beam, a low optical table does not.
+- **Pseudo-random but repeatable LEDs:** an integer hash of the LED's index gives its colour, blink rate and phase; `sin(time x rate + phase) > threshold` makes it blink. The same index always gives the same pattern.
+- **Text in 3D:** a bitmap font produces flat quads; scale them to metres, flip y (the font's y grows downward), and rotate to face the viewer. Lighting is off so the text glows.
+- **Flood fill (breadth-first search) on a grid:** cut the floor into cells, mark the cells where the player circle fits, then spread from the spawn cell to its neighbours with a queue. Whatever is not reached cannot be walked to. A finer grid finds narrow gaps that a coarse grid misses (10 cm missed the 0.1 m slack in Level 1).
+- **Clearance:** two obstacles leave room for a circle of radius r only if the gap between them is more than 2r. Level 1's pillar and alcove leave a gap of 0.5 m against a 0.6 m wide player, so the exit is reachable only through a diagonal squeeze.
+- **One batch for many small shapes:** the optical table's hole grid is a single `glBegin(GL_QUADS)` with hundreds of tiny squares instead of hundreds of separate objects.
