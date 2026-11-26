@@ -63,6 +63,7 @@ add_executable(laser_escape
     src/main.cpp
     src/gfx/view.cpp
     src/gfx/draw.cpp
+    src/game/camera.cpp
 )
 target_include_directories(laser_escape PRIVATE src third_party)
 target_link_libraries(laser_escape PRIVATE game_core glfw OpenGL::GL)
@@ -84,3 +85,9 @@ add_executable(test_laser tests/test_laser.cpp)
 target_link_libraries(test_laser PRIVATE game_core)
 set_project_warnings(test_laser)
 add_test(NAME laser_tests COMMAND test_laser)
+
+# Camera maths has no OpenGL either, so it is tested the same way.
+add_executable(test_camera tests/test_camera.cpp src/game/camera.cpp)
+target_include_directories(test_camera PRIVATE src)
+set_project_warnings(test_camera)
+add_test(NAME camera_tests COMMAND test_camera)

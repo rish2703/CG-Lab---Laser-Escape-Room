@@ -20,3 +20,5 @@ Raw material for the project report and presentations.
 
 - [ ] Step 1: smoke-test window with the spinning triangle (optional, shows the toolchain works)
 - [ ] Step 3: test scene with lit cube, cylinder and disc (shows own perspective/lookAt + depth buffer)
+- [ ] Step 4: first-person view of the test world (shows camera, mouse look)
+- Tests: Step 4 adds `test_camera` (convention checks: yaw 0 = north, yaw 90 = east, pitch clamp, diagonal speed). `ctest` now runs 2 test programs, both pass.

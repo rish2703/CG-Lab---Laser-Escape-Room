@@ -29,3 +29,12 @@ Short explanations per module, added after each step.
 - **Depth buffer:** stores the distance of the nearest surface drawn so far at each pixel; a new pixel is drawn only if it is nearer. This is visible-surface detection (Unit IV), so drawing order doesn't matter for solid objects.
 - **Normals:** each vertex needs `glNormal3f` for lighting. Box faces use the face direction; the cylinder side uses `(cos a, 0, sin a)` per vertex so it looks round (smooth shading). Large surfaces are split into a grid because fixed-function lighting is calculated **per vertex**.
 - `glTranslatef` then `glRotatef` = the object spins about its *own* centre. The reverse order would swing it around the world origin.
+
+## Step 4 - First-person camera and input (src/game/camera.cpp, main.cpp)
+
+- **Camera = position + yaw + pitch.** `forward = (cos p · sin y, sin p, −cos p · cos y)`. yaw 0 looks north (−Z), larger yaw turns right. The view matrix comes from `applyLookAt(eye, eye + forward, up)`.
+- **Walking uses a horizontal vector** `(sin y, 0, −cos y)` and right `(cos y, 0, sin y)`, so looking up or down never makes you fly. Diagonal input is normalised so W+D is not faster than W.
+- **Pitch is clamped to ±85°.** At exactly ±90° the forward vector is parallel to the up vector, `f × up` is zero and the view matrix breaks (the view would flip).
+- **Mouse look:** the cursor is disabled (hidden + locked) and each cursor-position event gives movement since the last one. `yaw += dx · sens`, `pitch −= dy · sens` (screen y grows downward). The first event after capturing is ignored so the view does not jump.
+- **Event-driven vs polling (Unit II):** one-shot actions (Esc, click) use callbacks; movement keys are polled every frame with `glfwGetKey` for smooth motion.
+- **Delta time:** movement = speed × dt so speed is the same at any frame rate. dt is clamped to 0.05 s so a lag spike cannot throw the player through a wall (matters from Step 5).

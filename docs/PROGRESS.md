@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 3 - Math, view and drawing helpers (done, waiting for the student to confirm)
-**Next step:** 4 - First-person camera and input
+**Current step:** 4 - First-person camera and input (done, waiting for the student to confirm)
+**Next step:** 5 - Room and collision
 
 ## Machine
 
@@ -26,6 +26,11 @@
 - `drawCylinder` stands on y = 0 along +Y; `drawDisc` lies in XZ facing +Y. Use transforms to place/orient them.
 - Step 3 `main.cpp` has a temporary directional test light; Step 6 replaces it with the flashlight and room light.
 
+- Camera lives in `game/camera.cpp` (no OpenGL, own test `tests/test_camera.cpp`). Eye height 1.6, speed 3 m/s, mouse sensitivity 0.0022 rad/pixel (change in `camera.h` if too fast/slow).
+- Mouse: Esc frees the mouse, second Esc quits, left click captures again. First mouse event after capture is ignored; raw motion is used when supported.
+- Step 4 `main.cpp` is still a test world (20 m checkerboard + coloured landmark boxes); the window title shows pos/yaw/pitch. No collision yet (Step 5).
+- Commit messages: short plain lowercase one-liners, no co-author trailer (student's choice).
+
 ## Known issues
 
 - None yet.
@@ -36,3 +41,4 @@
 - Step 1: skeleton, CMake + GLFW 3.4, single headers downloaded, spinning triangle on Intel UHD (OpenGL 4.6). Confirmed by the student.
 - Step 2: `vec.h`, `types.h`, `collision.cpp` (ray helpers), `laser.cpp` (`traceLaser`), `levels.cpp` (Level 1), `tests/test_laser.cpp` - all 8 tests pass in Release. Confirmed by the student.
 - Step 3: `gfx/view.cpp` (own perspective via glFrustum, own lookAt via glMultMatrixf), `gfx/draw.cpp` (grid quad, box, cylinder, disc with normals), orbiting lit test scene.
+- Step 4: first-person camera, mouse look, WASD, camera tests (2/2 test programs pass).
