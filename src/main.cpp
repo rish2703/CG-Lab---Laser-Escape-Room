@@ -302,7 +302,8 @@ int main() {
         applyLookAt(eye, eye + app.camera.forward(), { 0.0f, 1.0f, 0.0f });
 
         // Lights: set right after the view matrix (see lighting.h for why).
-        lightingUpdate(eye, app.camera.forward(), app.flashlightOn, game.roomLight());
+        //  The flashlight power stutters for ~1.4 s after a level starts (emergency power flicker).
+        lightingUpdate(eye, app.camera.forward(), app.flashlightOn, game.roomLight(), game.flashlightPower());
 
         // ---- 1) Opaque, lit geometry (time = world time, so a pause freezes the fan and beacon)
         const float time = game.worldTime();

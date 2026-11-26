@@ -17,6 +17,7 @@ void Game::loadLevel(int index) {
     paused_       = false;
     roomProgress_ = 0.0f;
     stateTime_    = 0.0f;
+    levelClock_   = 0.0f;                         // the start-up flicker begins now
     state_        = GameState::Playing;
     spawnRequested_ = true;
     retrace();
@@ -43,6 +44,11 @@ bool Game::turnMirror(int index, float deltaDeg) {
 }
 
 float Game::roomLight() const { return smoothstep01(roomProgress_); }
+
+float Game::flashlightPower() const {
+    if (state_ == GameState::Title) return 1.0f;
+    return flickerPower(levelClock_);
+}
 
 bool Game::takeSpawnRequest() {
     bool r = spawnRequested_;
@@ -75,7 +81,8 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
     worldTime_ += dt;
     if (!interactive()) return ev;                // title and ending screens: the scene just stands there
 
-    stateTime_ += dt;
+    stateTime_  += dt;
+    levelClock_ += dt;
     retrace();
 
     switch (state_) {

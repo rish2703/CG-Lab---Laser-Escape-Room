@@ -5,6 +5,7 @@
 // glowing line from every angle.
 #include "gfx/laser_render.h"
 #include "gfx/gl.h"
+#include "core/effects.h"
 #include <cmath>
 
 // One beam segment a..b as a quad of total width 2*halfWidth, facing the camera.
@@ -95,6 +96,22 @@ void drawLaser(const Emitter& emitter,
     Vec3 end = segments.back().b;
     if (sensorHit) glowSpot(end, 0.45f, eye, 0.5f, 1.0f, 0.6f, 1.0f * pulse);
     else           glowSpot(end, 0.12f, eye, 1.0f, 0.35f, 0.3f, 0.7f * pulse);
+
+    // Sparks: small glowing dots that fly off every mirror hit (warm white). Each spark is a
+    // pure function of time (see core/effects.h), so nothing is stored between frames.
+    for (const MirrorHit& h : hits)
+        for (int k = 0; k < SPARKS_PER_HIT; ++k) {
+            Spark s = sparkAt(h.point, h.normal, h.mirror, k, time);   // seed = mirror index: stable when the beam changes
+            glowSpot(s.pos, s.radius, eye, 1.0f, 0.8f, 0.5f, s.alpha);
+        }
+    // ...and a green shower from the sensor face while the beam touches it.
+    if (sensorHit) {
+        Vec3 back = normalize(segments.back().a - segments.back().b);   // pointing back towards the beam source
+        for (int k = 0; k < SPARKS_PER_HIT; ++k) {
+            Spark s = sparkAt(end, back, 100, k, time);
+            glowSpot(s.pos, s.radius * 1.3f, eye, 0.5f, 1.0f, 0.6f, s.alpha);
+        }
+    }
 
     glPopAttrib();
 }

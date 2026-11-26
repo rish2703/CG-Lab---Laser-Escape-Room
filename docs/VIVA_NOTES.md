@@ -101,3 +101,12 @@ Short explanations per module, added after each step.
 - **Game logic is separate from OpenGL,** so it can be unit tested without a window. `main.cpp` only reads the game state and draws it.
 - **Data-driven levels:** `loadLevel(index)` copies the level's mirrors and door into the game; a new level is only data in `levels.cpp`, and the solvability test (test 8) checks it automatically.
 - **Exit check:** a point-in-rectangle test of the player's centre against the exit zone (a simple form of trigger detection).
+
+## Step 12 - Animation and effects (src/core/effects.cpp)
+
+- **Animation = a transformation that changes with time.** The fan angle is `time x 220 deg/s`, the beacon paddle `time x 240`, the door `translate(0, smoothstep(t) x height, 0)`, the room light `smoothstep(t)`. Each frame the object is simply drawn with a different parameter.
+- **Easing:** `smoothstep(t) = 3t^2 - 2t^3` starts and ends slowly, so the door and the light do not move mechanically.
+- **Sparks as pure functions of time:** position = `origin + direction x reach x life + gravity x life^2`, where `life = fract(time x rate + random offset)` repeats every ~0.6 s. No stored particles, so nothing to update or free, and paused time freezes them.
+- **Pseudo-random but repeatable:** an integer hash gives each spark its own direction, speed and phase; the same inputs always give the same picture.
+- **Start-up flicker:** the flashlight brightness is multiplied by a value that randomly dips during the first 1.4 s and then settles; it is applied to the light's diffuse colour, so the fixed-function lighting does the rest.
+- **Additive blending again:** sparks use the same billboard glow as the beam: bright dots that add to what is behind them, with depth writes off.

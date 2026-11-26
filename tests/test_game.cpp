@@ -149,6 +149,35 @@ int main() {
         CHECK(!h.paused() && h.state() == GameState::Playing && near(h.doorOpenAmount(), 0.0f));
     }
 
+    // ---- start-up flicker: only after a level starts, stops after ~1.4 s, restarts on reset, frozen by pause
+    {
+        Game h;
+        CHECK(near(h.flashlightPower(), 1.0f));            // title screen: steady
+        h.startGame();
+        float minP = 1.0f;
+        for (int i = 0; i < 30; ++i) {                     // 1.5 s at 20 fps
+            h.update(0.05f, FAR_AWAY);
+            if (h.flashlightPower() < minP) minP = h.flashlightPower();
+        }
+        CHECK(minP < 0.5f);                                // it did flicker
+        CHECK(near(h.flashlightPower(), 1.0f));            // and is steady afterwards
+
+        h.resetLevel();                                    // R starts the flicker again
+        float minAgain = 1.0f;
+        for (int i = 0; i < 30; ++i) {
+            h.update(0.05f, FAR_AWAY);
+            if (h.flashlightPower() < minAgain) minAgain = h.flashlightPower();
+        }
+        CHECK(minAgain < 0.5f);
+
+        h.resetLevel();
+        h.update(0.1f, FAR_AWAY);
+        h.togglePause();
+        float frozen = h.flashlightPower();
+        for (int i = 0; i < 40; ++i) h.update(0.05f, FAR_AWAY);
+        CHECK(near(h.flashlightPower(), frozen));          // pausing freezes the flicker too
+    }
+
     // ---- pausing on the title screen does nothing
     {
         Game h;

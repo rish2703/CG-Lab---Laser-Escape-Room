@@ -1,7 +1,7 @@
 # Progress
 
-**Current step:** 11 - Game state, level flow and screens (done, waiting for the student to confirm)
-**Next step:** 12 - Animation and effects
+**Current step:** 12 - Animation and effects (done, waiting for the student to confirm)
+**Next step:** 13 - Audio
 
 ## Machine
 
@@ -64,6 +64,11 @@
 - Because the title screen shows first, the mouse starts free and is captured on start.
 - The open door's top rises above the ceiling plane and is hidden by it; it looks like a raised portcullis. Revisit in Step 12 if it looks wrong.
 
+- Step 12 added only what was still missing; the rest of its list already existed: door slide with easing and room-light fade (Step 11), spinning fan and beacon that turns green (Steps 7 and 11), pulsing beam and sensor glow (Step 8).
+- New `core/effects.h/.cpp` (pure functions of time, tests in `tests/test_effects.cpp`): `flickerPower(t)` (start-up emergency flicker, 1.4 s, 16 slots per second, dips to 5..35 %, rarer over time, blends back to 1 in the last 0.25 s) and `sparkAt(origin, normal, seed, k, time)` (8 sparks per hit, ~0.6 s life, fly off along the mirror normal with spread, small gravity, shrink and fade). No particle system: sparks are recomputed from time every frame.
+- `Game::flashlightPower()` = `flickerPower(levelClock)`; the clock restarts on every level load and on R, stops while paused, and the title screen is always 1. `lightingUpdate` already had the power parameter.
+- `drawLaser` draws sparks at every mirror hit (warm white, seed = mirror index so they stay stable) and a green shower at the sensor face while the beam touches it.
+
 ## Known issues
 
 - The frame rate on the Intel GPU has not been measured yet (F3 shows it); check it in Step 15.
@@ -83,3 +88,4 @@
 - Step 9: mirror targeting (picking in local space), Q/E rotation with hold-to-repeat, highlight, crosshair; new `test_interaction` (4 test programs pass).
 - Step 10: integration review, beam-to-sensor fix, minimised-window guard, clean-clone build and all 4 test programs pass, Phase 1 diagrams and notes, tag `phase1`.
 - Step 11: game state machine, latched sensor, door slide and light fade, exit zone, ending, reset, pause, title screen; new `test_game` (5 test programs pass).
+- Step 12: start-up flashlight flicker, glow sparks at mirror hits and at the sensor, new `test_effects` and flicker tests in `test_game` (6 test programs pass).

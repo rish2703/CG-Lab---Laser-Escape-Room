@@ -10,6 +10,7 @@
 #pragma once
 #include "core/levels.h"
 #include "core/laser.h"
+#include "core/effects.h"
 #include <vector>
 
 enum class GameState { Title, Playing, Solved, DoorOpening, DoorOpen, LevelComplete };
@@ -52,6 +53,9 @@ public:
     bool  sensorHitNow() const         { return sensorLive_; }      // the beam touches the sensor this frame
     float roomLight() const;                      // 0 (dark) .. 1 (fully on)
     float worldTime() const            { return worldTime_; }       // seconds; stops while paused
+    // Flashlight brightness multiplier (0..1): stutters for ~1.4 s after a level starts or is
+    // reset (unstable emergency power), then stays at 1. Always 1 on the title screen.
+    float flashlightPower() const;
     const std::vector<LaserSegment>& beam() const { return segments_; }
     const std::vector<MirrorHit>& hits() const    { return hits_; }
     // True once after every level load: the caller must move the player to level().spawnPos.
@@ -74,6 +78,7 @@ private:
     float stateTime_ = 0.0f;                      // seconds spent in the current state
     float roomProgress_ = 0.0f;                   // 0..1, drives the room light fade
     float worldTime_ = 0.0f;
+    float levelClock_ = 0.0f;                     // seconds since the level started (stops while paused)
     std::vector<LaserSegment> segments_;
     std::vector<MirrorHit>    hits_;
 };

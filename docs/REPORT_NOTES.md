@@ -37,3 +37,5 @@ Raw material for the project report and presentations.
 - The detailed technical write-up of everything built so far is in `docs/IMPLEMENTATION_REPORT.md` (use it as the main source for the report chapters).
 - [ ] Step 11: screenshots of the title screen, the door half open with the room lighting up, the ending screen, and the paused screen
 - Tests: new `test_game`; `ctest` now runs 5 test programs, all pass. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.1.
+- [ ] Step 12: screenshots of the sparks at a mirror hit, the green shower at the sensor, and the solve sequence in 3 frames (sensor glow with green beacon, door half open, room lit). A short video of the start-up flicker is a good demo item.
+- Tests: new `test_effects` and flicker tests in `test_game`; `ctest` runs 6 test programs, all pass. Details in `docs/IMPLEMENTATION_REPORT.md` section 16.2.

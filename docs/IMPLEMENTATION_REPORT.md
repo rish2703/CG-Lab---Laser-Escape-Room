@@ -1,6 +1,6 @@
 # Implementation report: Laser Escape Room
 
-**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Step 11). It is the detailed source for the project report and will be extended as the remaining steps are completed.
+**Status of this document:** covers everything built in Phase 1 (Steps 0 to 10, tag `phase1`) in sections 1 to 15, and the Phase 2 steps completed so far in section 16 (currently Steps 11 and 12). It is the detailed source for the project report and will be extended as the remaining steps are completed.
 **Course:** CS373IA Computer Graphics and Virtual Reality, Semester VII, Lab mini project.
 **Project:** Laser Escape Room, an immersive first-person 3D optics puzzle in OpenGL (C++).
 
@@ -286,6 +286,7 @@ Four test programs run with `ctest`; all pass in Release. They use an always-on 
 | `test_laser` (11 tests) | 1 yaw -45° turns +X into +Z; 2 the back of a mirror absorbs the beam; 3 the beam stops at a wall; 4 an obstacle blocks the beam; 5 sensor hit and miss (and `hit` is reset); 6 two mirrors in a chain; 7 the bounce cap stops a loop between facing mirrors; 8 **every level is solved by its solution angles and is not solved at its start angles**; 9 hit info: incidence equals reflection (45° and 60° cases, none for the back face); 10 lab props stay clear of the solution beam; 11 yaw wrapping |
 | `test_collision` | Push-out from a box face, a corner and from inside a box; room limits; sliding along a wall in 100 small diagonal steps; Level 1: pillar, closed door, open door (player can enter the alcove), and a mirror stand are solid |
 | `test_interaction` | 3D ray-box; `rayMirror` for an unturned mirror and for four yaw angles (ray along the normal hits at 1.85 m); misses above and beside a mirror; `findTargetedMirror`: nearest wins, 3 m range, blocked by a wall but not by a low crate; `HoldRepeat` gives 8 to 9 steps in one second at both 60 and 30 fps, none before the initial delay, none after release |
+| `test_effects` (added in Step 12) | hash range and repeatability; flicker: valid brightness, real dips, steady outside the 1.4 s window, blends back to 1; sparks: stay within 1 m, valid alpha and size, born at the hit point, fly away on the normal's side, repeatable, no NaN for a vertical normal |
 | `test_game` (added in Step 11) | the game state machine, see section 16.1 |
 | `test_camera` | yaw 0 looks north, yaw 90° looks east, right vector, positive pitch looks up, pitch clamp at ±85°, yaw wraps into (-π, π], W moves north, D moves east at 3 m/s, diagonal speed equals straight speed |
 
@@ -451,3 +452,17 @@ LevelComplete --Enter--> Playing (level 1)
 **Controls added:** Enter or click (start), P (pause), Enter at the ending (play again). The temporary L key was removed because the solve now drives the light.
 
 **Known limitation:** the open door's top rises above the ceiling plane and is hidden by it, so it looks like a raised portcullis. Step 12 will check how it looks and refine it if needed.
+
+### 16.2 Step 12: animation and effects
+
+**What already existed** (built in earlier steps, only verified here): door slide with easing and the room-light fade (Step 11), the spinning ceiling fan and the beacon that turns green when solved (Steps 7 and 11), the pulsing beam and sensor glow (Step 8). The required solve sequence therefore already works: the sensor ring glows bright green, the beacon and control panel turn green, the door slides open, and the room light fades in.
+
+**New in Step 12** (`src/core/effects.h/.cpp`): two small effects written as **pure functions of time**, so they need no stored state and no particle system, are unit tested, and freeze automatically when the game is paused (the time they use is `worldTime` or the level clock, which stop).
+
+- **Start-up emergency flicker.** When a level starts (or is reset with R) the flashlight stutters for 1.4 s as if the emergency power were unstable. `flickerPower(t)` cuts time into 1/16 s slots; in each slot a hash of the slot number decides whether the light is steady or dips to 5 to 35 % brightness. The chance of a dip falls from 65 % to 0 over the 1.4 s, and the last 0.25 s blend smoothly back to full brightness. The result multiplies the flashlight's diffuse colour in `lightingUpdate`. `Game::flashlightPower()` feeds it from a level clock that restarts on every load or reset and stops while paused; on the title screen it is always 1.
+- **Glow sparks.** `sparkAt(origin, normal, seed, k, time)` gives spark number k (of 8) at a mirror hit. Each spark has a hash-based random start offset, lives about 0.6 s (1.6 cycles per second) and then restarts. During its life it flies away from the surface along the mirror's normal with random sideways and upward spread, a reach of 0.25 to 0.6 m, and a small downward pull (`-0.35 t^2`); it shrinks (radius 0.042 to 0.012 m) and fades (alpha = 1 minus age). They are drawn as small additive glow dots with the same billboard routine as the beam glows, in warm white at every mirror hit, and in green at the sensor face while the beam touches it. The seed is the mirror's index, so the sparks keep their pattern when the beam changes.
+- **Hash:** a small integer hash (`hash01`) turns an integer into a repeatable pseudo-random number in [0, 1); the same input always gives the same flicker and the same sparks.
+
+**Test result worth noting:** the first version of the spark test failed because sparks could end up about 1.2 m from the hit point (a long flight plus a large drop). The effect was tuned (shorter reach, weaker gravity) so the sparks stay small, and the test passes.
+
+**Why not a particle system:** the plan lists particle systems as out of scope. Because every spark is a closed-form function of time, there is nothing to spawn, update or delete.

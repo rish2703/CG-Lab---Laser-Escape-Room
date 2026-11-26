@@ -50,6 +50,7 @@ endfunction()
 # ---------------------------------------------------------------------------
 add_library(game_core STATIC
     src/core/collision.cpp
+    src/core/effects.cpp
     src/core/laser.cpp
     src/core/levels.cpp
 )
@@ -103,6 +104,11 @@ target_include_directories(test_interaction PRIVATE src)
 target_link_libraries(test_interaction PRIVATE game_core)
 set_project_warnings(test_interaction)
 add_test(NAME interaction_tests COMMAND test_interaction)
+
+add_executable(test_effects tests/test_effects.cpp)
+target_link_libraries(test_effects PRIVATE game_core)
+set_project_warnings(test_effects)
+add_test(NAME effects_tests COMMAND test_effects)
 
 add_executable(test_game tests/test_game.cpp src/game/game.cpp)
 target_include_directories(test_game PRIVATE src)
