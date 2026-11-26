@@ -257,7 +257,10 @@ int main() {
         // Viewport and aspect ratio from the real framebuffer size, every frame -> resizing works.
         int w, h;
         glfwGetFramebufferSize(window, &w, &h);
-        if (h == 0) h = 1;
+        if (w == 0 || h == 0) {                    // window minimised: nothing to draw, wait for events
+            glfwWaitEventsTimeout(0.1);
+            continue;
+        }
         glViewport(0, 0, w, h);
 
         glClearColor(0.01f, 0.01f, 0.02f, 1.0f);   // almost black: it is a dark room
@@ -288,7 +291,7 @@ int main() {
         drawLabProps(level, solved, time);
 
         // ---- 2) The beam (blended, must come after everything opaque)
-        drawLaser(level.emitter, segments, hits, sensor.hit, eye, time);
+        drawLaser(level.emitter, segments, hits, sensor.hit, level.sensor.pos, eye, time);
 
         // ---- 3) Debug drawing and 2D text, always last
         if (app.showDebugDraw)

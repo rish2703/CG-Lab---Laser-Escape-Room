@@ -50,10 +50,20 @@ static void glowSpot(Vec3 c, float radius, Vec3 eye, float r, float g, float b, 
 }
 
 void drawLaser(const Emitter& emitter,
-               const std::vector<LaserSegment>& segments,
+               const std::vector<LaserSegment>& traced,
                const std::vector<MirrorHit>& hits,
-               bool sensorHit, Vec3 eye, float time) {
-    if (segments.empty()) return;
+               bool sensorHit, Vec3 sensorPos, Vec3 eye, float time) {
+    if (traced.empty()) return;
+
+    // The trace ends at the edge of the sensor's hit circle. For drawing, let the beam
+    // run on to the sensor face (the closest point on the beam line to the sensor centre).
+    std::vector<LaserSegment> segments = traced;
+    if (sensorHit) {
+        LaserSegment& last = segments.back();
+        Vec3 dir = normalize(last.b - last.a);
+        float reach = dot(sensorPos - last.a, dir);
+        if (reach > length(last.b - last.a)) last.b = last.a + dir * reach;
+    }
 
     // Save the state we change. The depth TEST stays on, so walls and the pillar hide
     // the beam; depth WRITES are off, so beam quads do not hide each other.
