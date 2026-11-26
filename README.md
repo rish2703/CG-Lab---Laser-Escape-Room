@@ -44,6 +44,7 @@ ctest --test-dir build -C Release --output-on-failure
 | 1 / 2 / 3 | Answer the terminal question (Level 2) |
 | Enter | After the ending: back to the title screen |
 | F3 / F4 | Debug overlay / debug drawing |
+| F11 | Full screen on / off |
 | Esc | Release the mouse; press again to quit |
 
 Current progress is tracked in `docs/PROGRESS.md`.

@@ -45,6 +45,8 @@ struct AppState {
     bool  flashlightOn  = true;      // F toggles
     bool  showDebugText = false;     // F3
     bool  showDebugDraw = false;     // F4
+    bool  fullscreen    = false;     // F11
+    int   winX = 100, winY = 100, winW = 1280, winH = 720;   // window position and size to return to
     bool  showHelp      = false;     // H
 
     int        targetMirror = -1;    // mirror under the crosshair this frame, or -1
@@ -64,6 +66,26 @@ static void captureMouse(GLFWwindow* window, AppState& app) {
 static void releaseMouse(GLFWwindow* window, AppState& app) {
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
     app.mouseCaptured = false;
+}
+
+// F11: switch between the window and full screen on the primary monitor. The window's position and size are
+// remembered so that leaving full screen puts it back where it was. The viewport follows the framebuffer
+// size every frame, so nothing else has to change.
+static void toggleFullscreen(GLFWwindow* window, AppState& app) {
+    if (!app.fullscreen) {
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+        if (!mode) return;                                      // no monitor information: stay windowed
+        glfwGetWindowPos(window, &app.winX, &app.winY);
+        glfwGetWindowSize(window, &app.winW, &app.winH);
+        glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+        app.fullscreen = true;
+    } else {
+        glfwSetWindowMonitor(window, nullptr, app.winX, app.winY, app.winW, app.winH, 0);
+        app.fullscreen = false;
+    }
+    glfwSwapInterval(1);                                        // keep vsync after the mode change
+    app.firstMouse = true;                                      // avoid a camera jump from the mode change
 }
 
 // Turns a mirror (if the game allows it right now) and prints the new angle.
@@ -110,6 +132,7 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
     if (key == GLFW_KEY_H)  app.showHelp = !app.showHelp;
     if (key == GLFW_KEY_F3) app.showDebugText = !app.showDebugText;
     if (key == GLFW_KEY_F4) app.showDebugDraw = !app.showDebugDraw;
+    if (key == GLFW_KEY_F11) toggleFullscreen(window, app);
 
     // Title screen: 1 / 2 choose the level, Enter / Space starts Level 1.
     if (st == GameState::Title && !app.showHelp) {

@@ -138,7 +138,7 @@ void drawHelpOverlay(int w, int h) {
         "R                  restart the level",
         "P                  pause",
         "H                  show / hide this help",
-        "F3 / F4            debug text / debug drawing",
+        "F3 / F4 / F11      debug text / debug drawing / full screen",
         "Esc                free the mouse (press again to quit)",
     };
     for (const char* line : controls) {
