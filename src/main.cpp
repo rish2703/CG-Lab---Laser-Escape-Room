@@ -490,7 +490,7 @@ int main(int argc, char** argv) {
         const float s  = uiScale(w, h);                              // text scale that fits this window
 
         if (app.showHelp) {
-            drawHelpOverlay(w, h);                                   // H: controls and the law of reflection
+            drawHelpOverlay(w, h, !game.level().cases.empty());      // H: controls and how the beam behaves
         } else if (game.state() == GameState::Title) {
             drawTitleScreen(w, h, app.titleHover);
         } else {
@@ -532,7 +532,9 @@ int main(int argc, char** argv) {
                 }
             }
             if (game.state() == GameState::Question)
-                drawQuestionOverlay(w, h, game.question().incidenceDeg, game.question().options, game.wrongAnswerShown());
+                drawQuestionOverlay(w, h, game.question(), game.wrongAnswerShown());
+            if (game.state() == GameState::Playing && !game.realWorldFact().empty() && !game.paused())
+                drawFactBanner(w, h, game.realWorldFact().c_str());
             if (game.paused())                              drawPauseScreen(w, h);
             if (game.state() == GameState::LevelComplete)   drawEndingScreen(w, h);
         }

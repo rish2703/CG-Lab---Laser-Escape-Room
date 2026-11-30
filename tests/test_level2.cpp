@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cmath>
 #include <set>
+#include <string>
 #include <vector>
 
 static int g_failures = 0;
@@ -365,6 +366,69 @@ static void testC_questions() {
 }
 
 
+// C3. The harder terminal questions (PHYSICS_UPGRADE.md): one type per case, every number computed from the case data.
+static int rightAnswer(const TerminalQuestion& q) { return q.options[q.correctIndex]; }
+
+static void testC3_terminalQuestions() {
+    const Level& L = level2();
+    // The three real questions: Case 1 = 90 deg, Case 2 = 5 deg, Case 3 = 2.5 mW (stored in hundredths).
+    TerminalQuestion q1 = makeTerminalQuestion(L, 0, 0), q2 = makeTerminalQuestion(L, 1, 1), q3 = makeTerminalQuestion(L, 2, 2);
+    CHECK(q1.type == QuestionType::BeamAngle    && rightAnswer(q1) == 9000);
+    CHECK(q2.type == QuestionType::HalfAngle    && rightAnswer(q2) == 500);
+    CHECK(q3.type == QuestionType::CascadedPower && rightAnswer(q3) == 250 && q3.unit == "mW");
+    CHECK(q1.text.find("45 deg") != std::string::npos);          // case 1: surface angle s = 90 - 45
+    CHECK(q2.text.find("10 deg") != std::string::npos);          // case 2: the aim swung by 10 degrees
+    CHECK(q3.text.find("10 mW") != std::string::npos);
+    CHECK(!q1.hint.empty() && !q2.hint.empty() && !q3.hint.empty() && !q1.fact.empty() && !q2.fact.empty() && !q3.fact.empty());
+
+    // For many seeds and every case: three distinct positive options, the right one present exactly once.
+    for (int c = 0; c < 3; ++c)
+        for (int seed = 1; seed <= 500; ++seed) {
+            TerminalQuestion q = makeTerminalQuestion(L, c, seed);
+            bool ok = q.correctIndex >= 0 && q.correctIndex <= 2;
+            int right = rightAnswer(q), count = 0;
+            for (int a = 0; a < 3; ++a) {
+                ok = ok && q.options[a] > 0;
+                if (q.options[a] == right) ++count;
+                for (int b = a + 1; b < 3; ++b) ok = ok && q.options[a] != q.options[b];
+            }
+            ok = ok && count == 1;
+            if (!ok) std::printf("    bad terminal question: case %d, seed %d\n", c + 1, seed);
+            CHECK(ok);
+            // the same options are written with the same number of decimals, and the text of the right one exists
+            CHECK(!formatQuestionValue(right, q.decimals).empty());
+        }
+    // The same seed gives the same question; the right answer is not always in the same place.
+    TerminalQuestion a = makeTerminalQuestion(L, 1, 7), b = makeTerminalQuestion(L, 1, 7);
+    CHECK(a.correctIndex == b.correctIndex && a.options[0] == b.options[0] && a.options[2] == b.options[2]);
+    bool varies = false;
+    for (int seed = 1; seed < 20; ++seed) if (makeTerminalQuestion(L, 0, seed).correctIndex != makeTerminalQuestion(L, 0, 0).correctIndex) varies = true;
+    CHECK(varies);
+
+    // The half-angle fact is true in the game data: case 2's solution mirrors are turned by |aim| / 2 compared with case 1.
+    const float aim = std::fabs(L.cases[1].emitterAimYawDeg - L.cases[0].emitterAimYawDeg);
+    for (int m = 1; m <= 2; ++m) {
+        float turned = std::fabs(wrapYawDeg(L.cases[1].solution[m].yawDeg - L.cases[0].solution[m].yawDeg));
+        if (std::fabs(turned - aim / 2.0f) > 0.5f) std::printf("    mirror %d turned %.1f, expected %.1f\n", m, turned, aim / 2.0f);
+        CHECK(std::fabs(turned - aim / 2.0f) <= 0.5f);
+    }
+
+    // Nothing is hard-coded: change the data and the numbers follow.
+    Level copy = L;
+    copy.cases[0].emitterAimYawDeg = 10.0f;                       // case 1 now meets the splitter at 35 degrees
+    CHECK(rightAnswer(makeTerminalQuestion(copy, 0, 0)) == 7000);  // 2 x 35
+    copy = L;
+    copy.cases[1].emitterAimYawDeg = 20.0f;                       // the aim swung by 20 degrees: the mirror turns 10
+    CHECK(rightAnswer(makeTerminalQuestion(copy, 1, 0)) == 1000);
+    copy = L;
+    copy.cases[0].questionType = QuestionType::CascadedPower;     // the type belongs to the case, not to its position
+    CHECK(makeTerminalQuestion(copy, 0, 0).type == QuestionType::CascadedPower);
+    // A level without question types still gets the plain reflection question.
+    CHECK(makeTerminalQuestion(allLevels()[0], 0, 0).type == QuestionType::Reflection);
+    CHECK(formatQuestionValue(250, 1) == "2.5" && formatQuestionValue(125, 2) == "1.25" && formatQuestionValue(9000, 0) == "90");
+}
+
+
 // ================================================================== Part D: how hard is each case for a human?
 // Number of 5 degree key presses to turn from yaw `from` to yaw `to` (the short way round).
 static int turnPresses(float from, float to) { return (int)std::lround(std::fabs(wrapYawDeg(to - from)) / 5.0f); }
@@ -453,6 +517,7 @@ int main() {
     run("B  Level 2 solver, solvability and shortcut audit", testB_solver);
     run("C1 Level 2 furniture is clear of the solution beams", testC_propsClearOfBeams);
     run("C2 terminal question: valid, repeatable, real angle", testC_questions);
+    run("C3 harder terminal questions: right numbers, valid options", testC3_terminalQuestions);
     run("D  effort and forgiveness of each Level 2 case", testD_effort);
     std::printf(g_failures == 0 ? "\nALL LEVEL 2 TESTS PASSED\n" : "\n%d CHECK(S) FAILED\n", g_failures);
     return g_failures == 0 ? 0 : 1;

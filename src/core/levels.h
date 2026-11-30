@@ -12,7 +12,11 @@ struct MirrorPose {
 
 // Level 2 is played as several CASES in the same room. In each case the emitter turret points in a
 // different direction and the mirrors start in a different (unsolved) state.
+// Which question the terminal asks in a case (see question.h). Reflection = the plain law of reflection.
+enum class QuestionType { Reflection = 0, BeamAngle = 1, HalfAngle = 2, CascadedPower = 3 };
+
 struct LevelCase {
+    QuestionType questionType = QuestionType::Reflection;   // one type per case, bound to the case's data
     float emitterAimYawDeg = 0;           // turret aim: beam direction (cos a, 0, sin a)
     std::vector<MirrorPose> start;        // one entry per mirror of the level (a fixed splitter's entry is ignored)
     std::vector<MirrorPose> solution;     // a pose set that lights every sensor

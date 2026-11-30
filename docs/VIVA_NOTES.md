@@ -183,3 +183,13 @@ Short explanations per module, added after each step.
 - **Tuning order from the plan** (only used if a case is too hard): first move the node closer or raise its radius to 0.5, then allow 2.5 degree steps, only then change the case angles. None was needed.
 - **Honest limit:** the time is an estimate from key-repeat rates, not a measurement of a human. The real check is the student's own play-through.
 - **Three play-throughs as a test:** one Game object is played three times in a row (plain; wrong answer + R in the middle + pause; plain again) to prove nothing is left over from a previous run (case number, laser, solved flag, mirror poses).
+
+## Physics upgrade - terminal questions and help (src/core/question.cpp, src/ui/screens.cpp)
+
+- **One question type per case, stored in the case data** (`LevelCase::questionType`), so reordering cases never mixes them up. Every number is computed: the incidence angle comes from `acos(|d . n|)` of the real beam and splitter.
+- **Type 1, angle between beams:** the question gives the angle to the SURFACE, s = 90 - i; the incoming and reflected beams are 2i apart (case 1: i = 45, answer 90 deg).
+- **Type 2, half-angle rule:** turning a mirror by x turns the reflected beam by 2x, so when the laser aim swings by a, the mirror turns a/2 (case 2: 10 deg swing, 5 deg turn). A test proves the stored solutions of case 2 differ from case 1 by exactly 5 deg.
+- **Type 3, cascaded split:** each 50/50 splitter halves the power, two in a row leave P/4 (10 mW -> 2.5 mW).
+- **Exact numbers:** options are stored as integers in hundredths of the unit (2.5 mW = 250) so they can be compared for equality; they are printed with as few decimals as needed, the same for all three.
+- **Same shuffle as before:** a seeded hash decides which wrong answers appear and where the right one is, so a case always gives the same question.
+- **Help screen:** a short controls list and one-line physics facts; the splitter, rails and node lines appear only when Level 2 is loaded.

@@ -120,14 +120,17 @@ static Level makeLevel2() {
     // The solutions below are checked by tests/test_level2.cpp, which also searches all alternatives.
     LevelCase c1, c2, c3;
     c1.emitterAimYawDeg = 0.0f;
+    c1.questionType = QuestionType::BeamAngle;
     c1.start    = { {  45.0f, 0 }, { -90.0f,  5 }, { -90.0f, 15 } };
     c1.solution = { {  45.0f, 0 }, { -135.0f, 10 }, { -45.0f, 13 } };
 
     c2.emitterAimYawDeg = 10.0f;
+    c2.questionType = QuestionType::HalfAngle;
     c2.start    = { {  45.0f, 0 }, { -110.0f, 12 }, { -20.0f,  4 } };
     c2.solution = { {  45.0f, 0 }, { -140.0f, 16 }, { -40.0f,  7 } };
 
     c3.emitterAimYawDeg = -10.0f;
+    c3.questionType = QuestionType::CascadedPower;
     c3.start    = { {  45.0f, 0 }, { -160.0f,  8 }, { -70.0f, 16 } };
     c3.solution = { {  45.0f, 0 }, { -130.0f,  4 }, { -50.0f, 19 } };
     L.cases = { c1, c2, c3 };

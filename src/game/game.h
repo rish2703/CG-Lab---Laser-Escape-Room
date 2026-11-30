@@ -97,7 +97,9 @@ public:
     // Laser and terminal: the laser is OFF in a Level 2 case until the question is answered.
     bool  laserOn() const;
     bool  terminalNearby() const;                 // the player can press T now
-    const ReflectionQuestion& question() const { return question_; }
+    const TerminalQuestion& question() const { return question_; }
+    // The real-world line shown for a few seconds after a correct answer (empty when there is nothing to show).
+    const std::string& realWorldFact() const { return factTime_ > 0.0f ? fact_ : empty_; }
     bool  wrongAnswerShown() const     { return wrong_; }           // the last answer was wrong
     // Flashlight brightness multiplier (0..1): stutters for ~1.4 s after a level starts or is
     // reset (unstable emergency power), then stays at 1. Always 1 on the title screen.
@@ -122,7 +124,10 @@ private:
     float aimYawDeg_ = 0.0f, targetAimYawDeg_ = 0.0f;
     int   caseIndex_ = 0;
     float litTime_ = 0.0f;                        // seconds both nodes have been lit without a break
-    ReflectionQuestion question_;
+    TerminalQuestion question_;
+    std::string fact_;
+    std::string empty_;
+    float       factTime_ = 0.0f;       // seconds left to show fact_
     bool  wrong_ = false;
     Vec2  playerXZ_;                              // last known player position (slide check, terminal)
     Door  door_;

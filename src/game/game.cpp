@@ -77,6 +77,7 @@ void Game::selectCase(int caseIndex, bool snapTurret) {
     targetAimYawDeg_ = level_->cases[c].emitterAimYawDeg;
     litTime_ = 0.0f;
     wrong_   = false;
+    factTime_ = 0.0f;
     if (interactive()) state_ = GameState::CaseIntro;                           // laser off until the question is answered
     if (snapTurret) {
         aimYawDeg_ = targetAimYawDeg_;
@@ -146,7 +147,7 @@ bool Game::terminalNearby() const {
 bool Game::openTerminal() {
     if (paused_ || !terminalNearby()) return false;
     // The question uses the REAL angle at which this case's beam hits the splitter.
-    question_ = makeReflectionQuestion(incidenceAtSplitterDeg(*level_, caseIndex_), caseIndex_);
+    question_ = makeTerminalQuestion(*level_, caseIndex_, caseIndex_);
     wrong_ = false;
     state_ = GameState::Question;
     return true;
@@ -163,6 +164,8 @@ int Game::answerQuestion(int optionIndex) {
         return 0;
     }
     wrong_    = false;
+    fact_     = question_.fact;                   // the real-world line, shown for a few seconds
+    factTime_ = 7.0f;
     state_    = GameState::Playing;               // power on: the laser starts, the player aligns the mirrors
     stateTime_ = 0.0f;
     litTime_  = 0.0f;
@@ -220,6 +223,7 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
     GameEvents ev;
     if (paused_) return ev;                       // pausing freezes the whole world, including animations
     worldTime_ += dt;
+    if (factTime_ > 0.0f) factTime_ -= dt;
     if (!interactive()) return ev;                // title and ending screens: the scene just stands there
 
     playerXZ_ = playerXZ;

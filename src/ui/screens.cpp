@@ -3,6 +3,7 @@
 #include "ui/hud.h"
 #include <algorithm>
 #include <cstdio>
+#include <vector>
 
 float uiScale(int width, int height) {
     float s = std::min(width / 700.0f, height / 420.0f);       // fits the text blocks below into the window
@@ -108,54 +109,60 @@ void drawEndingScreen(int w, int h) {
     hudTextCentered(cx, y, "Press ENTER to play again", 1.4f * s, 1.0f, 1.0f, 1.0f);
 }
 
-void drawHelpOverlay(int w, int h) {
+void drawHelpOverlay(int w, int h, bool level2) {
     const float s = uiScale(w, h);
     const float cx = w * 0.5f;
-    hudDim(w, h, 0.82f);
-
-    float y = h * 0.05f;
-    hudTextCentered(cx, y, "HOW TO PLAY", 2.4f * s, 1.0f, 0.9f, 0.4f);
-    y += 28.0f * s;
+    hudDim(w, h, 0.85f);
 
     const float textW = w * 0.72f, left = cx - textW * 0.5f;
-    y = hudParagraph(left, y, textW,
-        "GOAL: send the laser to every green sensor. Level 1: bounce the beam off two mirrors around the pillar. "
-        "Level 2: power the laser at the terminal (T), then slide and turn two mirrors so the beam splitter's two beams light both nodes. "
-        "When the sensors light up, the door opens: walk into the exit.",
-        s, 0.92f, 0.92f, 0.92f, false);
-    y += 10.0f * s;
+    const float ts = 0.95f * s;                                  // text size of the lists
 
+    float y = h * 0.06f;
+    hudTextCentered(cx, y, "HOW TO PLAY", 2.4f * s, 1.0f, 0.9f, 0.4f);
+    y += 32.0f * s;
+    hudPanel(left, y, textW, 2.0f, 0.5f);                        // a thin divider line
+    y += 12.0f * s;
+
+    // ---- controls: only the basics, in two columns
     hudText(left, y, "CONTROLS", 1.1f * s, 0.6f, 0.85f, 1.0f);
-    y += lineH(1.1f * s);
-    const char* controls[] = {
-        "W A S D            move",
-        "Mouse              look around",
-        "Q / E              turn the mirror under the crosshair by 5 degrees (hold to repeat)",
-        "Z / C              slide a mirror along its rail (Level 2, hold to repeat)",
-        "T                  use the terminal when you are close to it (Level 2)",
-        "1 / 2 / 3          answer the terminal question",
-        "F                  flashlight on / off",
-        "R                  restart the level",
-        "P                  pause",
-        "H                  show / hide this help",
-        "F3 / F4 / F11      debug text / debug drawing / full screen",
-        "Esc                free the mouse (press again to quit)",
-    };
-    for (const char* line : controls) {
-        hudText(left, y, line, s, 0.85f, 0.85f, 0.85f);
-        y += lineH(s);
+    y += lineH(1.1f * s) + 4.0f * s;
+    const float col2 = left + textW * 0.5f;
+    hudText(left, y, "W A S D    move", ts, 0.88f, 0.88f, 0.88f);
+    hudText(col2, y, "Mouse    look", ts, 0.88f, 0.88f, 0.88f);
+    y += lineH(ts);
+    hudText(left, y, "Q / E      turn mirror", ts, 0.88f, 0.88f, 0.88f);
+    if (level2) hudText(col2, y, "Z / C    slide mirror", ts, 0.88f, 0.88f, 0.88f);
+    y += lineH(ts);
+    if (level2) {
+        hudText(left, y, "T          use terminal", ts, 0.88f, 0.88f, 0.88f);
+        y += lineH(ts);
     }
-    y += 10.0f * s;
+    hudText(left, y, "F          flashlight", ts, 0.88f, 0.88f, 0.88f);
+    hudText(col2, y, "H        close help", ts, 0.88f, 0.88f, 0.88f);
+    y += lineH(ts) + 10.0f * s;
 
-    hudText(left, y, "LAW OF REFLECTION", 1.1f * s, 0.6f, 0.85f, 1.0f);
-    y += lineH(1.1f * s);
-    y = hudParagraph(left, y, textW,
-        "A mirror sends light back so that the angle of incidence equals the angle of reflection. "
-        "Both angles are measured from the normal, the line that sticks straight out of the mirror. "
-        "If you turn a mirror by 5 degrees, the reflected beam turns by 10 degrees. "
-        "Only the shiny front side reflects: the back side absorbs the beam.",
-        s, 0.92f, 0.92f, 0.92f, false);
-    y += 14.0f * s;
+    hudPanel(left, y, textW, 2.0f, 0.5f);
+    y += 12.0f * s;
+
+    // ---- how the beam behaves: one short line each
+    hudText(left, y, "HOW THE BEAM BEHAVES", 1.1f * s, 0.6f, 0.85f, 1.0f);
+    y += lineH(1.1f * s) + 4.0f * s;
+    std::vector<const char*> facts = {
+        "Mirror: the beam leaves at the same angle it arrived, measured from the normal.",
+        "Turn a mirror by x and the reflected beam turns by 2x.",
+        "Only the shiny front of a mirror reflects; the back absorbs the beam.",
+    };
+    if (level2) {
+        facts.push_back("Beam splitter: sends half the light each way, so each beam is half as bright.");
+        facts.push_back("Rails: sliding moves where the beam lands; turning changes where it points.");
+        facts.push_back("Node: the beam must stay on it for half a second to count.");
+    }
+    facts.push_back("Real use: periscopes, solar mirror trackers, laser scanners, optical networks.");
+    for (const char* line : facts) {
+        y = hudParagraph(left, y, textW, line, ts, 0.92f, 0.92f, 0.92f, false);
+        y += 3.0f * s;
+    }
+    y += 12.0f * s;
 
     hudTextCentered(cx, y, "Press H or Esc to close", s, 0.6f, 0.6f, 0.6f);
 }
@@ -194,37 +201,43 @@ void drawPhysicsReadout(int w, int h, bool beamHitsMirror, float incidenceDeg, f
     hudText(x + 12.0f * s, ty, line2, ts, beamHitsMirror ? 1.0f : 0.8f, beamHitsMirror ? 0.55f : 0.8f, beamHitsMirror ? 0.5f : 0.8f);
 }
 
-void drawQuestionOverlay(int w, int h, int incidenceDeg, const int options[3], bool wrong) {
+void drawQuestionOverlay(int w, int h, const TerminalQuestion& q, bool wrong) {
     const float s = uiScale(w, h), cx = w * 0.5f;
     hudDim(w, h, 0.6f);
 
-    const float pw = w * 0.62f, ph = 330.0f * s;
+    const float pw = w * 0.70f, ph = std::min((float)h - 20.0f, 400.0f * s);
     const float px = cx - pw * 0.5f, py = h * 0.5f - ph * 0.5f;
-    hudPanel(px, py, pw, ph, 0.85f);
+    hudPanel(px, py, pw, ph, 0.88f);
 
     float y = py + 14.0f * s;
     hudTextCentered(cx, y, "TERMINAL: BEAM CALIBRATION", 1.5f * s, 1.0f, 0.85f, 0.3f);
     y += 34.0f * s;
 
-    char line[160];
-    std::snprintf(line, sizeof(line), "The beam hits the splitter at %d degrees to its normal.", incidenceDeg);
-    hudTextCentered(cx, y, line, s, 0.92f, 0.92f, 0.92f);
-    y += lineH(s) + 4.0f * s;
-    hudTextCentered(cx, y, "What is the angle of reflection?", 1.2f * s, 1.0f, 1.0f, 1.0f);
-    y += lineH(1.2f * s) + 18.0f * s;
+    // The question itself, wrapped to the panel width.
+    y = hudParagraph(cx, y, pw * 0.88f, q.text.c_str(), 1.1f * s, 1.0f, 1.0f, 1.0f, true);
+    y += 14.0f * s;
 
+    char line[160];
     for (int i = 0; i < 3; ++i) {
-        std::snprintf(line, sizeof(line), "%d     %d degrees", i + 1, options[i]);
+        std::snprintf(line, sizeof(line), "%d     %s %s", i + 1, formatQuestionValue(q.options[i], q.decimals).c_str(), q.unit.c_str());
         hudTextCentered(cx, y, line, 1.4f * s, 0.5f, 0.9f, 1.0f);
-        y += lineH(1.4f * s) + 8.0f * s;
+        y += lineH(1.4f * s) + 6.0f * s;
     }
     y += 6.0f * s;
     if (wrong) {
-        hudTextCentered(cx, y, "Not quite. The angle of reflection equals the angle of incidence.", s, 1.0f, 0.45f, 0.4f);
-        y += lineH(s) + 2.0f * s;
-        hudTextCentered(cx, y, "Try again.", s, 1.0f, 0.45f, 0.4f);
+        y = hudParagraph(cx, y, pw * 0.88f, q.hint.c_str(), s, 1.0f, 0.45f, 0.4f, true);
+        hudTextCentered(cx, y + 2.0f * s, "Try again.", s, 1.0f, 0.45f, 0.4f);
     }
     hudTextCentered(cx, py + ph - 24.0f * s, "Press 1, 2 or 3 to answer     T or Esc to close", 0.9f * s, 0.65f, 0.65f, 0.65f);
+}
+
+void drawFactBanner(int w, int h, const char* text) {
+    const float s = uiScale(w, h), cx = w * 0.5f;
+    const float bw = w * 0.7f;
+    const float by = h * 0.72f;
+    hudPanel(cx - bw * 0.5f - 8.0f, by - 8.0f, bw + 16.0f, 3.0f * lineH(s) + 16.0f * s, 0.7f);
+    hudTextCentered(cx, by, "REAL WORLD", 0.9f * s, 0.4f, 1.0f, 0.5f);
+    hudParagraph(cx, by + lineH(s) + 2.0f * s, bw, text, s, 0.9f, 1.0f, 0.9f, true);
 }
 
 void drawLevel2Status(int w, int h, int caseNumber, int caseTotal, bool nodeA, bool nodeB, float hold) {

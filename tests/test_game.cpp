@@ -397,9 +397,10 @@ int main() {
         CHECK(!h.turnMirror(1, 5.0f) && !h.slideMirror(1, 1) && !h.canAdjustMirrors());
         h.togglePause();
         CHECK(!h.paused());
-        // the question uses this case's REAL angle (case 1: 45 degrees) and the right option is that angle
-        const ReflectionQuestion q = h.question();
-        CHECK(q.incidenceDeg == 45 && q.options[q.correctIndex] == 45);
+        // the question uses this case's REAL data: case 1 meets the splitter at 45 degrees, so the angle between
+        // the incoming and the reflected beam (the right answer of the case 1 question) is 90 degrees
+        const TerminalQuestion q = h.question();
+        CHECK(q.incidenceDeg == 45 && q.type == QuestionType::BeamAngle && q.options[q.correctIndex] == 9000);
         // a wrong answer costs nothing: the question stays open
         CHECK(h.answerQuestion((q.correctIndex + 1) % 3) == 0);
         CHECK(h.state() == GameState::Question && h.wrongAnswerShown() && !h.laserOn());
@@ -428,6 +429,7 @@ int main() {
         CHECK(near(h.mirrors()[1].yawDeg, -110.0f) && h.mirrors()[1].slideStep == 12);   // case 2 start poses
         h.update(0.05f, TERM_NEAR);
         CHECK(h.openTerminal() && h.question().incidenceDeg == 35);      // and its own question
+        CHECK(h.question().type == QuestionType::HalfAngle && h.question().options[h.question().correctIndex] == 500);   // 5 degrees
         h.closeTerminal();
     }
     {
@@ -491,7 +493,7 @@ int main() {
             if (run == 1) {                                  // run 2: a wrong answer first, then R in the middle of case 1
                 h.update(0.05f, TERM_NEAR);
                 CHECK(h.openTerminal());
-                const ReflectionQuestion q = h.question();
+                const TerminalQuestion q = h.question();
                 CHECK(h.answerQuestion((q.correctIndex + 1) % 3) == 0 && !h.laserOn());
                 CHECK(h.answerQuestion(q.correctIndex) == 1);
                 h.update(0.05f, L2_AWAY);
