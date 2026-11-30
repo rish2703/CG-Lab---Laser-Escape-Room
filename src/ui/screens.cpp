@@ -231,6 +231,49 @@ void drawQuestionOverlay(int w, int h, const TerminalQuestion& q, bool wrong) {
     hudTextCentered(cx, py + ph - 24.0f * s, "Press 1, 2 or 3 to answer     T or Esc to close", 0.9f * s, 0.65f, 0.65f, 0.65f);
 }
 
+void drawExplanationOverlay(int w, int h, const Explanation& ex) {
+    const float s = uiScale(w, h), cx = w * 0.5f;
+    hudDim(w, h, 0.75f);
+
+    const float pw = w * 0.80f, ph = (float)h - 24.0f;
+    const float px = cx - pw * 0.5f, py = 12.0f;
+    hudPanel(px, py, pw, ph, 0.9f);
+    const float inner = pw - 40.0f * s, left = px + 20.0f * s;
+    const float ts = 0.85f * s;                                   // text size of the body
+
+    float y = py + 12.0f * s;
+    hudTextCentered(cx, y, ex.title.c_str(), 2.0f * s, 0.4f, 1.0f, 0.5f);
+    y += 28.0f * s;
+    hudTextCentered(cx, y, "HERE IS THE SOLUTION YOU BUILT", 1.0f * s, 0.6f, 0.85f, 1.0f);
+    y += lineH(s) + 8.0f * s;
+    hudPanel(left, y, inner, 2.0f, 0.5f);                         // thin divider
+    y += 10.0f * s;
+
+    // One block per mirror: how it was set, and what the beam did there.
+    char line[240];
+    for (const ExplainMirror& m : ex.mirrors) {
+        if (m.onRail)
+            std::snprintf(line, sizeof(line), "%s: turned to %.0f deg, slid %.1f m along its rail (step %d of %d)",
+                          m.name.c_str(), m.yawDeg, m.railMetres, m.slideStep, m.slideSteps);
+        else
+            std::snprintf(line, sizeof(line), "%s: turned to %.0f deg", m.name.c_str(), m.yawDeg);
+        hudText(left, y, line, ts * 1.1f, 1.0f, 0.9f, 0.4f);
+        y += lineH(ts * 1.1f);
+        std::snprintf(line, sizeof(line), "   The beam arrived at %.0f deg and left at %.0f deg (measured from the normal). It turned by %.0f deg.",
+                      m.incidenceDeg, m.reflectionDeg, m.beamTurnDeg);
+        hudText(left, y, line, ts, 0.9f, 0.9f, 0.9f);
+        y += lineH(ts) + 7.0f * s;
+    }
+    hudPanel(left, y, inner, 2.0f, 0.5f);
+    y += 10.0f * s;
+
+    y = hudParagraph(left, y, inner, ex.theory.c_str(), ts, 0.92f, 0.92f, 0.92f, false);
+    y += 8.0f * s;
+    y = hudParagraph(left, y, inner, ex.note.c_str(), ts, 0.7f, 0.95f, 1.0f, false);
+
+    hudTextCentered(cx, py + ph - 8.0f * s - lineH(1.2f * s), "Press ENTER or right-click to continue", 1.2f * s, 1.0f, 1.0f, 1.0f);
+}
+
 void drawFactBanner(int w, int h, const char* text) {
     const float s = uiScale(w, h), cx = w * 0.5f;
     const float bw = w * 0.7f;

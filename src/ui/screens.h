@@ -2,6 +2,7 @@
 // Call these between hudBegin() and hudEnd().
 #pragma once
 #include "core/question.h"
+#include "core/explanation.h"
 
 // Text size that suits the window: about 1 for a small window, up to 2 for a big one.
 float uiScale(int width, int height);
@@ -30,6 +31,10 @@ void drawPhysicsReadout(int width, int height, bool beamHitsMirror, float incide
 
 // Terminal question overlay (Level 2). options are shown as 1, 2, 3; `wrong` shows the hint after a wrong answer.
 void drawQuestionOverlay(int width, int height, const TerminalQuestion& question, bool wrong);
+
+// The window shown after a solve: the player's own mirror settings and the physics behind them.
+// Closed with Enter or a right click.
+void drawExplanationOverlay(int width, int height, const Explanation& explanation);
 
 // The real-world line shown for a few seconds after a correct answer (a small panel near the bottom).
 void drawFactBanner(int width, int height, const char* text);

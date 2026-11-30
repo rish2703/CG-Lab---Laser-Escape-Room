@@ -55,6 +55,7 @@ void Game::startTestLevel(const Level& level) { loadLevelData(&level, -1); }
 
 void Game::resetLevel() {
     if (!(interactive() || paused_)) return;
+    if (state_ == GameState::Explain) return;                                   // read the window first
     const bool hasCases = !level_->cases.empty();
     if (hasCases && (state_ == GameState::CaseIntro || state_ == GameState::Question || state_ == GameState::Playing)) {
         // Restore the CURRENT case's start mirrors. An answered question stays answered (the laser stays on).
@@ -89,16 +90,18 @@ void Game::selectCase(int caseIndex, bool snapTurret) {
 bool Game::interactive() const {
     return state_ == GameState::Playing || state_ == GameState::Solved ||
            state_ == GameState::DoorOpening || state_ == GameState::DoorOpen ||
-           state_ == GameState::CaseIntro || state_ == GameState::Question || state_ == GameState::CaseClear;
+           state_ == GameState::CaseIntro || state_ == GameState::Question || state_ == GameState::CaseClear ||
+           state_ == GameState::Explain;
 }
 
 bool Game::canAdjustMirrors() const {
     // Not while the question is open, and not during the short celebration after a case.
-    return interactive() && !paused_ && state_ != GameState::Question && state_ != GameState::CaseClear;
+    return interactive() && !paused_ && state_ != GameState::Question && state_ != GameState::CaseClear &&
+           state_ != GameState::Explain;
 }
 
 void Game::togglePause() {
-    if (interactive() && state_ != GameState::Question) paused_ = !paused_;
+    if (interactive() && state_ != GameState::Question && state_ != GameState::Explain) paused_ = !paused_;
 }
 
 bool Game::turnMirror(int index, float deltaDeg) {
@@ -173,6 +176,20 @@ int Game::answerQuestion(int optionIndex) {
     return 1;
 }
 
+bool Game::dismissExplanation() {
+    if (state_ != GameState::Explain) return false;
+    stateTime_ = 0.0f;
+    if (explainFinal_) {                          // Level 1 / last case: now the door opens
+        state_ = GameState::DoorOpening;
+        door_.opening = true;
+        pendingDoorEvent_ = true;
+    } else {                                      // next case: mirrors back to its start poses, laser off, terminal waits
+        selectCase(caseIndex_ + 1, false);
+        pendingCaseEvent_ = true;
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------- queries
 float Game::roomLight() const { return smoothstep01(roomProgress_); }
 
@@ -225,6 +242,9 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
     worldTime_ += dt;
     if (factTime_ > 0.0f) factTime_ -= dt;
     if (!interactive()) return ev;                // title and ending screens: the scene just stands there
+    ev.doorOpening |= pendingDoorEvent_;          // caused by dismissExplanation() since the last frame
+    ev.caseStarted |= pendingCaseEvent_;
+    pendingDoorEvent_ = pendingCaseEvent_ = false;
 
     playerXZ_ = playerXZ;
 
@@ -244,6 +264,7 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
     case GameState::Playing:
         if (level_->cases.empty()) {
             if (sensorLive_) {                    // Level 1: the beam reached the sensor, latch it
+                explanation_ = makeExplanation(*level_, levelIndex_ + 1, -1, mirrors_, hits_);
                 solved_ = true;
                 state_  = GameState::Solved;
                 stateTime_ = 0.0f;
@@ -253,6 +274,7 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
             // Level 2: BOTH nodes must stay lit for HOLD_TIME without a break (a flicker pass does not count).
             litTime_ = sensorLive_ ? litTime_ + dt : 0.0f;
             if (litTime_ >= HOLD_TIME) {
+                explanation_ = makeExplanation(*level_, levelIndex_ + 1, caseIndex_, mirrors_, hits_);
                 if (caseIndex_ + 1 >= caseTotal()) {      // the last case: the level is solved
                     solved_ = true;
                     state_  = GameState::Solved;
@@ -269,17 +291,15 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
 
     case GameState::CaseClear:                    // a short celebration with the nodes lit, then the next case
         if (stateTime_ >= CASE_CLEAR_TIME) {
-            selectCase(caseIndex_ + 1, false);    // mirrors reset, turret swings, laser off, terminal waits
-            ev.caseStarted = true;
+            state_ = GameState::Explain;          // the window explains this case; the next one starts when it is closed
+            explainFinal_ = false;
         }
         break;
 
     case GameState::Solved:                       // a short beat: the sensor glows, the beacon turns green
         if (stateTime_ >= SOLVED_DELAY) {
-            state_ = GameState::DoorOpening;
-            door_.opening = true;
-            stateTime_ = 0.0f;
-            ev.doorOpening = true;
+            state_ = GameState::Explain;          // the window explains the solution; the door opens when it is closed
+            explainFinal_ = true;
         }
         break;
 
@@ -290,7 +310,7 @@ GameEvents Game::update(float dt, Vec2 playerXZ) {
         if (t >= 1.0f) state_ = GameState::DoorOpen;
         break;
     }
-    default:                                      // CaseIntro and Question wait for the player
+    default:                                      // CaseIntro, Question and Explain wait for the player
         break;
     }
 

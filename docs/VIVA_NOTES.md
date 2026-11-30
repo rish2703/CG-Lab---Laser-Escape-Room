@@ -193,3 +193,11 @@ Short explanations per module, added after each step.
 - **Exact numbers:** options are stored as integers in hundredths of the unit (2.5 mW = 250) so they can be compared for equality; they are printed with as few decimals as needed, the same for all three.
 - **Same shuffle as before:** a seeded hash decides which wrong answers appear and where the right one is, so a case always gives the same question.
 - **Help screen:** a short controls list and one-line physics facts; the splitter, rails and node lines appear only when Level 2 is loaded.
+
+## Explanation window (src/core/explanation.cpp, Game::dismissExplanation)
+
+- **Why:** a player can solve a puzzle by trial and error. The window turns the solution into teaching: it shows the player's own mirror angles and the beam's real angles of arrival and departure, so incidence = reflection can be seen in their own numbers.
+- **Real numbers:** built from the beam hit list of the laser trace at the moment of the solve (`MirrorHit`: incidence and reflection angle from the mirror normal), plus each mirror's yaw and rail step. Nothing is typed in. The beam turn is 180 - 2 x incidence.
+- **State machine:** a new state `Explain`. Level 1 and the last Level 2 case go Solved -> Explain -> DoorOpening; other cases go CaseClear -> Explain -> next case. While it is open nothing moves (no mirror turning, no pause, no reset). The solution is copied when the solve happens, so turning a mirror during the short beat afterwards does not change what is shown.
+- **Reset after each case:** closing the window calls `selectCase(next)`: the mirrors go to the next case's own start poses and the laser stays off until the terminal question is answered, so the beam never starts out on a mirror.
+- **Other solutions:** the solver found several working poses in both levels (Level 1: 73 combinations, Level 2: 81 / 144 / 55 pairs); the window says so.

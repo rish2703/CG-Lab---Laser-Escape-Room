@@ -8,7 +8,11 @@
 //   CaseIntro (mirrors reset, turret swings, laser OFF)
 //      --T at the terminal--> Question (overlay) --correct answer--> Playing (laser ON, "align")
 //      --both nodes lit for 0.5 s without a break--> CaseClear (chime, short pause) --> next case: CaseIntro
-//   after the third case: Solved --> DoorOpening --> DoorOpen --> exit --> LevelComplete (as in Level 1)
+//   after the third case: Solved --> Explain --> DoorOpening --> DoorOpen --> exit --> LevelComplete (as in Level 1)
+//
+// Explain: after a solve (Level 1, the last Level 2 case) and after each other Level 2 case (following CaseClear)
+// the game stops on a window that explains the physics with the numbers of the player's own solution.
+// Enter or a right click (dismissExplanation) continues: the door opens, or the next case starts with its mirrors reset.
 //
 // "Solved" is LATCHED: once a level is solved it stays solved, even if a mirror is turned away afterwards.
 #pragma once
@@ -16,10 +20,11 @@
 #include "core/laser.h"
 #include "core/effects.h"
 #include "core/question.h"
+#include "core/explanation.h"
 #include <vector>
 
 enum class GameState { Title, Playing, Solved, DoorOpening, DoorOpen, LevelComplete,
-                       CaseIntro, Question, CaseClear };
+                       CaseIntro, Question, CaseClear, Explain };
 
 // Things that happened during one update() call (for console logs and sounds).
 struct GameEvents {
@@ -62,6 +67,8 @@ public:
     // Answers the open question with option 0, 1 or 2. Returns 1 = correct (the laser powers on),
     // 0 = wrong (retry, no penalty), -1 = no question is open.
     int  answerQuestion(int optionIndex);
+    // Explain window: continue. True if a window was open. The door starts to open (final) or the next case begins.
+    bool dismissExplanation();
     // R: Level 1 and Level 2 after the final solve start over; during a Level 2 case the CURRENT case's
     // mirrors go back to their start poses (an answered question stays answered).
     void resetLevel();
@@ -100,6 +107,7 @@ public:
     const TerminalQuestion& question() const { return question_; }
     // The real-world line shown for a few seconds after a correct answer (empty when there is nothing to show).
     const std::string& realWorldFact() const { return factTime_ > 0.0f ? fact_ : empty_; }
+    const Explanation& explanation() const { return explanation_; }   // what the Explain window shows
     bool  wrongAnswerShown() const     { return wrong_; }           // the last answer was wrong
     // Flashlight brightness multiplier (0..1): stutters for ~1.4 s after a level starts or is
     // reset (unstable emergency power), then stays at 1. Always 1 on the title screen.
@@ -124,6 +132,9 @@ private:
     float aimYawDeg_ = 0.0f, targetAimYawDeg_ = 0.0f;
     int   caseIndex_ = 0;
     float litTime_ = 0.0f;                        // seconds both nodes have been lit without a break
+    Explanation explanation_;                     // snapshot of the solution at the moment of the solve
+    bool  explainFinal_ = false;                  // the open Explain window leads to the door (true) or the next case (false)
+    bool  pendingDoorEvent_ = false, pendingCaseEvent_ = false;   // events caused by dismissExplanation
     TerminalQuestion question_;
     std::string fact_;
     std::string empty_;

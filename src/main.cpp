@@ -155,6 +155,11 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
         std::printf("level reset\n");
     }
 
+    // Explanation window: Enter / Space continues (a right click does too, see the mouse callback).
+    if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE) && st == GameState::Explain && !app.showHelp) {
+        if (app.game.dismissExplanation()) audioPlay(Sfx::TerminalOpen);
+    }
+
     // Terminal (Level 2): T opens or closes it; 1 / 2 / 3 answer the question while it is open.
     if (st == GameState::Question && key >= GLFW_KEY_1 && key <= GLFW_KEY_3) {
         int r = app.game.answerQuestion(key - GLFW_KEY_1);
@@ -186,6 +191,10 @@ static void keyCallback(GLFWwindow* window, int key, int /*scancode*/, int actio
 // Left click: choose a level on the title screen, or capture the mouse again after Esc.
 static void mouseButtonCallback(GLFWwindow* window, int button, int action, int /*mods*/) {
     AppState& app = *(AppState*)glfwGetWindowUserPointer(window);
+    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS && app.game.state() == GameState::Explain && !app.showHelp) {
+        if (app.game.dismissExplanation()) audioPlay(Sfx::TerminalOpen);     // right click closes the explanation
+        return;
+    }
     if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
     if (app.game.state() == GameState::Title) {
         if (app.showHelp) return;
@@ -214,7 +223,8 @@ static void cursorPosCallback(GLFWwindow* window, double x, double y) {
     }
     double dx = x - app.lastX, dy = y - app.lastY;
     app.lastX = x; app.lastY = y;               // always track, so there is no jump after a pause
-    if (app.game.interactive() && !app.game.paused() && !app.showHelp && app.game.state() != GameState::Question)
+    if (app.game.interactive() && !app.game.paused() && !app.showHelp && app.game.state() != GameState::Question &&
+        app.game.state() != GameState::Explain)
         app.camera.look(dx, dy);                // no looking around on the title screen, while paused or reading the help
 }
 
@@ -276,6 +286,7 @@ static const char* stateName(GameState s) {
         case GameState::CaseIntro:     return "CaseIntro";
         case GameState::Question:      return "Question";
         case GameState::CaseClear:     return "CaseClear";
+        case GameState::Explain:       return "Explain";
     }
     return "?";
 }
@@ -356,7 +367,7 @@ int main(int argc, char** argv) {
 
         // The player can act only while a level is being played, not paused, and the mouse is captured.
         const bool active = game.interactive() && !game.paused() && !app.showHelp && app.mouseCaptured
-                            && game.state() != GameState::Question;
+                            && game.state() != GameState::Question && game.state() != GameState::Explain;
 
         // ---- Walking and collision
         if (active) {
@@ -494,7 +505,8 @@ int main(int argc, char** argv) {
         } else if (game.state() == GameState::Title) {
             drawTitleScreen(w, h, app.titleHover);
         } else {
-            if (game.interactive() && app.mouseCaptured && !game.paused() && game.state() != GameState::Question) {
+            if (game.interactive() && app.mouseCaptured && !game.paused() && game.state() != GameState::Question &&
+                game.state() != GameState::Explain) {
                 hudCrosshair(w, h, app.targetMirror >= 0);
                 if (app.targetMirror >= 0) {
                     char hint[120];
@@ -535,6 +547,8 @@ int main(int argc, char** argv) {
                 drawQuestionOverlay(w, h, game.question(), game.wrongAnswerShown());
             if (game.state() == GameState::Playing && !game.realWorldFact().empty() && !game.paused())
                 drawFactBanner(w, h, game.realWorldFact().c_str());
+            if (game.state() == GameState::Explain)
+                drawExplanationOverlay(w, h, game.explanation());
             if (game.paused())                              drawPauseScreen(w, h);
             if (game.state() == GameState::LevelComplete)   drawEndingScreen(w, h);
         }

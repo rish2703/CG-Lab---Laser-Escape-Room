@@ -40,6 +40,20 @@ static void alignCase(Game& g, int c) {
     }
 }
 
+// After a Level 2 case that is not the last: the celebration ends in the Explain window, Enter closes it.
+static void leaveCaseClear(Game& g) {
+    for (int i = 0; i < 80 && g.state() == GameState::CaseClear; ++i) g.update(0.05f, L2_AWAY);
+    CHECK(g.state() == GameState::Explain);
+    CHECK(g.dismissExplanation());
+}
+
+// After the last case (or Level 1): the short beat, then the Explain window; closing it lets the door open.
+static void leaveSolved(Game& g, Vec2 player) {
+    for (int i = 0; i < 40 && g.state() == GameState::Solved; ++i) g.update(0.05f, player);
+    CHECK(g.state() == GameState::Explain);
+    CHECK(g.dismissExplanation());
+}
+
 // Level 2 from the first case to the open door: terminal, align, hold, clear, next case, last case, door.
 static void playLevel2ToDoorOpen(Game& g) {
     for (int c = 0; c < 3; ++c) {
@@ -50,9 +64,10 @@ static void playLevel2ToDoorOpen(Game& g) {
         for (int i = 0; i < 60 && g.state() == GameState::Playing; ++i) g.update(0.05f, L2_AWAY);
         if (c < 2) {
             CHECK(g.state() == GameState::CaseClear);
-            for (int i = 0; i < 80 && g.state() == GameState::CaseClear; ++i) g.update(0.05f, L2_AWAY);
+            leaveCaseClear(g);
         } else {
             CHECK(g.state() == GameState::Solved && g.solved());
+            leaveSolved(g, L2_AWAY);
         }
     }
     for (int i = 0; i < 200 && g.state() != GameState::DoorOpen; ++i) g.update(0.05f, L2_AWAY);
@@ -72,7 +87,10 @@ static void setSolution(Game& g) {
 
 // Runs update() until the state is `wanted` (or gives up). Returns true if it got there.
 static bool runUntil(Game& g, GameState wanted, Vec2 player = FAR_AWAY) {
-    for (int i = 0; i < 400 && g.state() != wanted; ++i) g.update(0.05f, player);
+    for (int i = 0; i < 400 && g.state() != wanted; ++i) {
+        if (g.state() == GameState::Explain && wanted != GameState::Explain) g.dismissExplanation();   // close the window
+        g.update(0.05f, player);
+    }
     return g.state() == wanted;
 }
 
@@ -122,6 +140,7 @@ int main() {
 
     bool sawDoorOpening = false;
     for (int i = 0; i < 200 && g.state() != GameState::DoorOpen; ++i) {
+        if (g.state() == GameState::Explain) g.dismissExplanation();   // the door opens once the window is closed
         GameEvents e = g.update(0.05f, FAR_AWAY);
         if (e.doorOpening) sawDoorOpening = true;
     }
@@ -423,7 +442,9 @@ int main() {
         // the celebration: the nodes stay lit but the mirrors are locked
         CHECK(h.laserOn() && h.sensorHitNow() && !h.turnMirror(1, 5.0f) && !h.slideMirror(1, 1));
         GameEvents e3;
-        for (int i = 0; i < 80 && !e3.caseStarted; ++i) e3 = h.update(0.05f, L2_AWAY);
+        for (int i = 0; i < 80 && h.state() != GameState::Explain; ++i) h.update(0.05f, L2_AWAY);
+        CHECK(h.state() == GameState::Explain && h.dismissExplanation());   // close the explanation: the next case starts
+        e3 = h.update(0.05f, L2_AWAY);
         CHECK(e3.caseStarted && h.state() == GameState::CaseIntro && h.caseIndex() == 1 && !h.laserOn());
         CHECK(near(h.turretTargetDeg(), 10.0f));                         // the turret swings to case 2
         CHECK(near(h.mirrors()[1].yawDeg, -110.0f) && h.mirrors()[1].slideStep == 12);   // case 2 start poses
@@ -480,6 +501,52 @@ int main() {
     }
 
     {
+        // The explanation window (after a solve and after each Level 2 case that is not the last)
+        Game h;
+        h.startGame(0);
+        setSolution(h);
+        h.update(0.05f, FAR_AWAY);
+        CHECK(h.state() == GameState::Solved);
+        for (int i = 0; i < 30 && h.state() == GameState::Solved; ++i) h.update(0.05f, FAR_AWAY);
+        CHECK(h.state() == GameState::Explain);
+        const Explanation ex = h.explanation();
+        CHECK(ex.title == "LEVEL 1 SOLVED" && ex.mirrors.size() == 2 && !ex.theory.empty() && !ex.note.empty());
+        // the numbers shown are the real ones: the mirror angles of the solution and equal incidence / reflection angles
+        CHECK(near(ex.mirrors[0].yawDeg, h.level().solutionYawDeg[0]) && near(ex.mirrors[1].yawDeg, h.level().solutionYawDeg[1]));
+        for (const ExplainMirror& m : ex.mirrors) CHECK(near(m.incidenceDeg, m.reflectionDeg, 0.01f) && near(m.beamTurnDeg, 180.0f - 2.0f * m.incidenceDeg, 0.01f));
+        // while the window is open nothing else happens: no door, no turning, no reset, no pause
+        for (int i = 0; i < 100; ++i) h.update(0.05f, FAR_AWAY);
+        CHECK(h.state() == GameState::Explain && near(h.doorOpenAmount(), 0.0f));
+        CHECK(!h.turnMirror(0, 5.0f));
+        h.togglePause(); CHECK(!h.paused());
+        h.resetLevel();  CHECK(h.state() == GameState::Explain);
+        // closing it lets the door open; a second close does nothing
+        CHECK(h.dismissExplanation() && !h.dismissExplanation());
+        GameEvents ev2 = h.update(0.05f, FAR_AWAY);
+        CHECK(ev2.doorOpening && h.state() == GameState::DoorOpening);
+
+        // Level 2: case 1 -> Explain (with the splitter, a rail mirror and the case idea) -> next case with the mirrors reset
+        Game g2;
+        g2.startGame(1);
+        for (int i = 0; i < 20; ++i) g2.update(0.05f, L2_AWAY);
+        powerOn(g2);
+        alignCase(g2, 0);
+        for (int i = 0; i < 60 && g2.state() == GameState::Playing; ++i) g2.update(0.05f, L2_AWAY);
+        for (int i = 0; i < 80 && g2.state() == GameState::CaseClear; ++i) g2.update(0.05f, L2_AWAY);
+        CHECK(g2.state() == GameState::Explain && g2.caseIndex() == 0);
+        const Explanation e2 = g2.explanation();
+        CHECK(e2.title == "CASE 1 OF 3 CLEARED" && e2.mirrors.size() >= 3);
+        bool sawSplitter = false, sawRail = false;
+        for (const ExplainMirror& m : e2.mirrors) { sawSplitter |= m.splitter; sawRail |= m.onRail && m.slideSteps > 0; }
+        CHECK(sawSplitter && sawRail);
+        CHECK(e2.note.find("90 deg") != std::string::npos);                 // the case 1 idea: beams 2 x 45 = 90 deg apart
+        CHECK(near(g2.mirrors()[1].yawDeg, g2.level().cases[0].solution[1].yawDeg));   // the solved poses are still in place
+        CHECK(g2.dismissExplanation());
+        GameEvents ev3 = g2.update(0.05f, L2_AWAY);
+        CHECK(ev3.caseStarted && g2.state() == GameState::CaseIntro && g2.caseIndex() == 1 && !g2.laserOn());
+        CHECK(near(g2.mirrors()[1].yawDeg, -110.0f) && g2.mirrors()[1].slideStep == 12);      // case 2 start poses: reset
+    }
+    {
         // L2-5: three consecutive play-throughs of Level 2 on ONE Game object, each played differently.
         // Nothing may be left over from a previous run (case number, laser, solved flag, mirror poses).
         Game h;
@@ -504,7 +571,7 @@ int main() {
                 alignCase(h, 0);                             // the answer given earlier still counts
                 for (int i = 0; i < 60 && h.state() == GameState::Playing; ++i) h.update(0.05f, L2_AWAY);
                 CHECK(h.state() == GameState::CaseClear);
-                for (int i = 0; i < 80 && h.state() == GameState::CaseClear; ++i) h.update(0.05f, L2_AWAY);
+                leaveCaseClear(h);
                 // cases 2 and 3 as usual
                 for (int c = 1; c < 3; ++c) {
                     CHECK(h.state() == GameState::CaseIntro && h.caseIndex() == c);
@@ -513,9 +580,10 @@ int main() {
                     if (c == 2) { h.togglePause(); h.togglePause(); }      // pausing in the middle changes nothing
                     alignCase(h, c);
                     for (int i = 0; i < 60 && h.state() == GameState::Playing; ++i) h.update(0.05f, L2_AWAY);
-                    if (c == 1) for (int i = 0; i < 80 && h.state() == GameState::CaseClear; ++i) h.update(0.05f, L2_AWAY);
+                    if (c == 1) leaveCaseClear(h);
                 }
                 CHECK(h.state() == GameState::Solved);
+                leaveSolved(h, L2_AWAY);
                 for (int i = 0; i < 200 && h.state() != GameState::DoorOpen; ++i) h.update(0.05f, L2_AWAY);
                 CHECK(h.state() == GameState::DoorOpen);
             } else {

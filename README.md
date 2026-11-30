@@ -57,7 +57,7 @@ All 8 test programs should pass.
 | H | Help (controls and the law of reflection) |
 | Left click | Capture the mouse again after Esc |
 | 1 / 2, click | Title screen: choose Level 1 or Level 2 (Enter = Level 1) |
-| Enter | After the ending: back to the title screen |
+| Enter or right click | Close the explanation window after a solve; after the ending: back to the title screen |
 | F3 / F4 | Debug overlay (shows frame rate) / debug drawing |
 | F11 | Full screen on / off |
 | Esc | Release the mouse; press again to quit |
